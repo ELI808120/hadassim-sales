@@ -9,6 +9,7 @@ export default function OrderPage() {
   const [phone, setPhone] = useState("");
   const [neighborhood, setNeighborhood] = useState<string>("ramot_alef");
   const [quantity, setQuantity] = useState("1");
+  const [notes, setNotes] = useState("");
   const [status, setStatus] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -20,7 +21,7 @@ export default function OrderPage() {
       const res = await fetch("/api/orders", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ name, phone, neighborhood, quantity: Number(quantity) }),
+        body: JSON.stringify({ name, phone, neighborhood, quantity: Number(quantity), notes }),
       });
       const body = (await res.json()) as { error?: string };
       if (!res.ok) {
@@ -30,6 +31,7 @@ export default function OrderPage() {
         setName("");
         setPhone("");
         setQuantity("1");
+        setNotes("");
       }
     } catch {
       setStatus({ ok: false, text: "שגיאת רשת" });
@@ -71,6 +73,10 @@ export default function OrderPage() {
             onChange={(e) => setQuantity(e.target.value)}
             required
           />
+        </div>
+        <div className="field" style={{ marginBottom: 14 }}>
+          <label>הערות (לא חובה)</label>
+          <textarea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={200} />
         </div>
         <button className="btn" type="submit" disabled={busy}>
           {busy ? "שולח…" : "הזמן"}

@@ -17,6 +17,7 @@ export async function POST(req: NextRequest) {
   const phone = String(body.phone ?? "").trim();
   const neighborhood = String(body.neighborhood ?? "").trim();
   const quantity = Number(body.quantity);
+  const notes = String(body.notes ?? "").trim().slice(0, 200);
 
   if (!name || name.length > 60) return NextResponse.json({ error: "נא להזין שם" }, { status: 400 });
   if (!isNeighborhood(neighborhood)) return NextResponse.json({ error: "שכונה לא תקינה" }, { status: 400 });
@@ -26,8 +27,8 @@ export async function POST(req: NextRequest) {
 
   await ensureSchema();
   await db().execute({
-    sql: `INSERT INTO hadassim_orders (name, phone, neighborhood, quantity, source) VALUES (?, ?, ?, ?, 'web')`,
-    args: [name, phone, neighborhood, Math.round(quantity)],
+    sql: `INSERT INTO hadassim_orders (name, phone, neighborhood, quantity, source, notes) VALUES (?, ?, ?, ?, 'web', ?)`,
+    args: [name, phone, neighborhood, Math.round(quantity), notes],
   });
   return NextResponse.json({ ok: true });
 }

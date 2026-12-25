@@ -14,7 +14,12 @@ export function db(): Client {
 
 let schemaReady: Promise<void> | null = null;
 
-/** Creates the app tables once per server instance. */
+async function hasColumn(table: string, column: string): Promise<boolean> {
+  const res = await db().execute(`PRAGMA table_info(${table})`);
+  return res.rows.some((r) => String(r.name) === column);
+}
+
+/** Creates / upgrades the app tables once per server instance. */
 export function ensureSchema(): Promise<void> {
   if (!schemaReady) {
     schemaReady = (async () => {
@@ -52,9 +57,43 @@ export function ensureSchema(): Promise<void> {
              delivered_at TEXT NOT NULL,
              created_at TEXT NOT NULL DEFAULT (datetime('now'))
            )`,
+          `CREATE TABLE IF NOT EXISTS hadassim_agent_transactions (
+             id INTEGER PRIMARY KEY AUTOINCREMENT,
+             agent_id INTEGER NOT NULL,
+             kind TEXT NOT NULL,
+             amount REAL NOT NULL DEFAULT 0,
+             notes TEXT NOT NULL DEFAULT '',
+             created_at TEXT NOT NULL DEFAULT (datetime('now'))
+           )`,
+          `CREATE INDEX IF NOT EXISTS hadassim_agent_tx_agent
+             ON hadassim_agent_transactions(agent_id)`,
+          `CREATE TABLE IF NOT EXISTS hadassim_admins (
+             email TEXT PRIMARY KEY,
+             created_at TEXT NOT NULL DEFAULT (datetime('now'))
+           )`,
         ].map((sql) => ({ sql, args: [] })),
         "write"
       );
+
+      // Upgrade older tables: add columns that did not exist yet.
+      const alters: string[] = [];
+      if (!(await hasColumn("hadassim_agents", "phone"))) {
+        alters.push("ALTER TABLE hadassim_agents ADD COLUMN phone TEXT NOT NULL DEFAULT ''");
+      }
+      if (!(await hasColumn("hadassim_agents", "notes"))) {
+        alters.push("ALTER TABLE hadassim_agents ADD COLUMN notes TEXT NOT NULL DEFAULT ''");
+      }
+      if (!(await hasColumn("hadassim_deliveries", "notes"))) {
+        alters.push("ALTER TABLE hadassim_deliveries ADD COLUMN notes TEXT NOT NULL DEFAULT ''");
+      }
+      if (!(await hasColumn("hadassim_orders", "notes"))) {
+        alters.push("ALTER TABLE hadassim_orders ADD COLUMN notes TEXT NOT NULL DEFAULT ''");
+      }
+      if (alters.length) {
+        await c.batch(alters.map((sql) => ({ sql, args: [] })), "write");
+      }
+      // Move the old single agent note into the new notes column.
+      await c.execute("UPDATE hadassim_agents SET notes = note WHERE notes = '' AND note <> ''");
     })().catch((e) => {
       schemaReady = null;
       throw e;
@@ -93,4 +132,9 @@ export async function setSetting(key: string, value: string): Promise<void> {
           ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
     args: [key, value],
   });
+}
+
+export function parseId(raw: string): number | null {
+  const n = Number(raw);
+  return Number.isInteger(n) && n > 0 ? n : null;
 }

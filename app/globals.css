@@ -465,7 +465,9 @@ input[type="number"],
 input[type="tel"],
 input[type="date"],
 input[type="search"],
-select {
+input[type="email"],
+select,
+textarea {
   font: inherit;
   padding: 8px 10px;
   border: 1px solid var(--line);
@@ -476,8 +478,14 @@ select {
   width: 100%;
 }
 
+textarea {
+  resize: vertical;
+  font-family: inherit;
+}
+
 input:focus,
-select:focus {
+select:focus,
+textarea:focus {
   outline: 2px solid rgba(45, 106, 79, 0.25);
   border-color: var(--green-2);
 }
@@ -704,6 +712,205 @@ select:focus {
   color: var(--ink);
 }
 
+/* ---------- Notes, filters, admin, undo ---------- */
+
+.note-cell {
+  max-width: 190px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.note-tag {
+  display: inline-block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  border: 0;
+  background: var(--warn-bg);
+  color: var(--warn-ink);
+  border-radius: 999px;
+  padding: 2px 9px;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.note-tag:hover {
+  filter: brightness(0.96);
+}
+
+.sort-select,
+.filter-select {
+  width: auto;
+  font-size: 13.5px;
+  padding: 7px 10px;
+  color: var(--muted);
+  background: #fff;
+}
+
+.delivery-list {
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--line);
+  margin-top: 6px;
+}
+
+.delivery-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 2px;
+  border-bottom: 1px solid var(--line);
+  font-size: 14px;
+}
+
+.delivery-row:last-child {
+  border-bottom: 0;
+}
+
+.delivery-note {
+  flex: 1;
+  min-width: 0;
+  color: var(--muted);
+  font-size: 13px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.delivery-actions {
+  display: flex;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+.admin-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.admin-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.admin-row:last-child {
+  border-bottom: 0;
+}
+
+.admin-row > span:first-child {
+  flex: 1;
+  font-weight: 500;
+}
+
+.tx-history {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+  max-height: 190px;
+  overflow-y: auto;
+}
+
+.tx-title {
+  font-size: 13px;
+  font-weight: 600;
+  margin-bottom: 6px;
+}
+
+.tx-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 0;
+  font-size: 13px;
+}
+
+.btn.danger-outline {
+  background: var(--bad-bg);
+  border-color: #e3b7b7;
+  color: var(--bad-ink);
+}
+
+.btn.danger-outline:hover {
+  background: #f4d9d9;
+  border-color: #e3b7b7;
+}
+
+.overlay.top {
+  z-index: 80;
+}
+
+.undo-toast {
+  position: fixed;
+  bottom: 20px;
+  right: 50%;
+  transform: translateX(50%);
+  z-index: 90;
+  background: #1c1c1e;
+  color: #fff;
+  border-radius: 12px;
+  padding: 10px 14px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+}
+
+.undo-toast .btn {
+  background: var(--green-2);
+  border-color: var(--green-2);
+}
+
+.undo-toast .btn.ghost {
+  background: transparent;
+  color: #fff;
+  border-color: rgba(255, 255, 255, 0.3);
+}
+
+.row-menu {
+  position: relative;
+}
+
+.row-menu > summary {
+  list-style: none;
+  cursor: pointer;
+  padding: 4px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: var(--muted);
+  font-size: 18px;
+  line-height: 1;
+}
+
+.row-menu[open] .row-menu-items {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  position: absolute;
+  bottom: 34px;
+  left: 0;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 8px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+  z-index: 5;
+}
+
+.row-menu-items {
+  display: none;
+}
+
 /* ---------- Status dot ---------- */
 
 .phone-status {
@@ -778,6 +985,10 @@ select:focus {
 /* ---------- Responsive ---------- */
 
 @media (max-width: 900px) {
+  .undo-toast {
+    bottom: calc(var(--nav-h) + 90px);
+    max-width: calc(100vw - 24px);
+  }
   .kpis {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
