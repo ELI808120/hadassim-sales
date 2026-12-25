@@ -74,7 +74,9 @@ function short(text: string, max = 28): string {
 
 export default function Dashboard({ adminEmail }: { adminEmail: string }) {
   const [data, setData] = useState<Data | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
+  const hasData = useRef(false);
   const [msg, setMsg] = useState("");
   const [tab, setTab] = useState<Tab>("summary");
   const [modal, setModal] = useState<ModalState>(null);
@@ -93,17 +95,37 @@ export default function Dashboard({ adminEmail }: { adminEmail: string }) {
   const [agentSort, setAgentSort] = useState<"due" | "left" | "name">("due");
 
   const load = useCallback(async () => {
-    const res = await fetch("/api/admin/data", { cache: "no-store" });
-    if (!res.ok) {
-      setError("אין הרשאה או שגיאה בטעינת הנתונים");
-      return;
+    if (hasData.current) setRefreshing(true);
+    try {
+      const res = await fetch("/api/admin/data", { cache: "no-store" });
+      if (!res.ok) {
+        if (!hasData.current) setError("אין הרשאה או שגיאה בטעינת הנתונים");
+        return;
+      }
+      setError("");
+      setData((await res.json()) as Data);
+      hasData.current = true;
+    } catch {
+      if (!hasData.current) setError("שגיאת רשת, נסה לרענן");
+    } finally {
+      setRefreshing(false);
     }
-    setError("");
-    setData((await res.json()) as Data);
   }, []);
 
   useEffect(() => {
     void load();
+    // Keep data fresh: new phone orders and changes appear without a manual refresh.
+    const tick = () => {
+      if (document.visibilityState === "visible") void load();
+    };
+    const id = setInterval(tick, 10000);
+    document.addEventListener("visibilitychange", tick);
+    window.addEventListener("focus", tick);
+    return () => {
+      clearInterval(id);
+      document.removeEventListener("visibilitychange", tick);
+      window.removeEventListener("focus", tick);
+    };
   }, [load]);
 
   useEffect(() => {
@@ -164,7 +186,14 @@ export default function Dashboard({ adminEmail }: { adminEmail: string }) {
   };
 
   if (error) return <div className="wrap"><div className="msg err">{error}</div></div>;
-  if (!data) return <div className="wrap"><p className="muted">טוען…</p></div>;
+  if (!data) {
+    return (
+      <div className="splash">
+        <div className="splash-brand">מכירת הדסים</div>
+        <div className="spinner" aria-label="טוען" />
+      </div>
+    );
+  }
 
   const price = data.settings.price_per_unit;
   const growerTotal = data.settings.grower_total;
@@ -288,7 +317,10 @@ export default function Dashboard({ adminEmail }: { adminEmail: string }) {
     <>
       <header className="header">
         <div className="header-inner">
-          <div className="brand">מכירת הדסים</div>
+          <div className="brand">
+            מכירת הדסים
+            {refreshing && <span className="spinner tiny" aria-label="מתעדכן" />}
+          </div>
           <nav className="tabs">
             {TABS.map((t) => (
               <button
@@ -893,7 +925,7 @@ function AgentsTab({
         {rows.length === 0 ? (
           <div className="empty">{data.agents.length === 0 ? "אין סוכנים עדיין" : "אין סוכנים שתואמים לסינון"}</div>
         ) : (
-          <div className="table-scroll">
+          <div className="table-scroll agents-table-wrap">
             <table className="data">
               <thead>
                 <tr>
@@ -974,6 +1006,76 @@ function AgentsTab({
                 </tr>
               </tfoot>
             </table>
+          </div>
+        )}
+
+        {rows.length > 0 && (
+          <div className="agents-cards">
+            {rows.map((a) => {
+              const leftTake = a.allocated - a.taken;
+              const due = a.allocated * price;
+              const leftPay = due - a.paid;
+              return (
+                <div className="agent-card" key={a.id}>
+                  <div className="ac-head">
+                    <div>
+                      <div className="nm">{a.name}</div>
+                      {a.phone && <div className="ph">{a.phone}</div>}
+                    </div>
+                    <div className="ac-pills">
+                      {leftTake > 0 ? (
+                        <span className="pill warn">נותר לקחת {fmtNum(leftTake)}</span>
+                      ) : (
+                        <span className="pill ok">נאסף ✓</span>
+                      )}
+                      {leftPay > 0 ? (
+                        <span className="pill bad">חוב {money(leftPay)}</span>
+                      ) : (
+                        <span className="pill ok">שולם ✓</span>
+                      )}
+                    </div>
+                  </div>
+                  <div className="ac-grid">
+                    <div>
+                      <span className="lbl">הוזמן</span>
+                      <b>{fmtNum(a.allocated)}</b>
+                    </div>
+                    <div>
+                      <span className="lbl">נלקח</span>
+                      <b>{fmtNum(a.taken)}</b>
+                    </div>
+                    <div>
+                      <span className="lbl">לתשלום</span>
+                      <b>{money(due)}</b>
+                    </div>
+                    <div>
+                      <span className="lbl">שולם</span>
+                      <b>{money(a.paid)}</b>
+                    </div>
+                  </div>
+                  {a.notes && <div className="ac-notes">📝 {a.notes}</div>}
+                  <div className="ac-actions">
+                    <button className="btn ghost small" onClick={() => onPickup(a)}>
+                      איסוף
+                    </button>
+                    <button className="btn ghost small" onClick={() => onPayment(a)}>
+                      תשלום
+                    </button>
+                    <button className="btn ghost small" onClick={() => onEditAgent(a)}>
+                      ערוך
+                    </button>
+                    <details className="row-menu">
+                      <summary>⋯</summary>
+                      <div className="row-menu-items">
+                        <button className="btn danger small" onClick={() => onDeleteAgent(a)}>
+                          מחק סוכן
+                        </button>
+                      </div>
+                    </details>
+                  </div>
+                </div>
+              );
+            })}
           </div>
         )}
       </div>
