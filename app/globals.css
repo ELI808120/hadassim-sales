@@ -692,6 +692,18 @@ select:focus {
   margin-top: 16px;
 }
 
+.phone-help .phone-steps {
+  margin: 0;
+  padding-inline-start: 20px;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.9;
+}
+
+.phone-help .phone-steps b {
+  color: var(--ink);
+}
+
 /* ---------- Status dot ---------- */
 
 .phone-status {

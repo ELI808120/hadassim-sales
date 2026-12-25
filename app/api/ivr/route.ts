@@ -35,7 +35,8 @@ async function handle(req: NextRequest): Promise<Response> {
   const p = await readParams(req);
 
   // Yemot sends these on every request; without them this is not a Yemot call.
-  for (const key of ["ApiCallId", "ApiPhone", "ApiDID", "ApiExtension"]) {
+  // ApiExtension can be empty on the root extension, so it is not required.
+  for (const key of ["ApiCallId", "ApiPhone", "ApiDID"]) {
     if (!(key in p)) {
       return new Response(JSON.stringify({ message: "the request is not valid yemot request" }), {
         headers: { "content-type": "application/json" },

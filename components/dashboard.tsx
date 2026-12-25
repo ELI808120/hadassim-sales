@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { UserButton } from "@clerk/nextjs";
 import { NEIGHBORHOODS } from "@/lib/neighborhoods";
+import PhoneHelp, { PHONE_NUMBER } from "@/components/phone-help";
 
 type Agent = { id: number; name: string; allocated: number; taken: number; paid: number; note: string };
 type Order = {
@@ -190,6 +191,8 @@ export default function Dashboard({ adminEmail }: { adminEmail: string }) {
                 </div>
               </div>
             </div>
+
+            <PhoneHelp compact />
 
             <div className="neigh-cards">
               {NEIGHBORHOODS.map((nb) => {
@@ -511,7 +514,7 @@ function SalesTab({
 
   return (
     <>
-      <div className="card">
+            <div className="card">
         <div className="controls" style={{ marginBottom: 0 }}>
           <div className="segmented">
             <button className={filter === "all" ? "active" : ""} onClick={() => setFilter("all")}>
@@ -543,10 +546,15 @@ function SalesTab({
           <button className="btn ghost small" onClick={onAdd}>
             + הזמנה
           </button>
-          <span className="phone-status" style={{ marginInlineStart: "auto" }}>
+          <a
+            className="phone-status"
+            href="tel:+972772292731"
+            style={{ marginInlineStart: "auto", textDecoration: "none" }}
+            title="הזמנה בטלפון: הקש 1 לרמות א׳, 2 לרמות ג׳, 3 לסנהדריה, ואז כמות ושם"
+          >
             <span className={"dot" + (ivrActive ? " on" : "")} />
-            קליטה טלפונית: {ivrActive ? "פעיל" : "ממתין לשיחה ראשונה"}
-          </span>
+            קליטה טלפונית: {ivrActive ? "פעיל" : "ממתין"} · {PHONE_NUMBER}
+          </a>
         </div>
       </div>
 

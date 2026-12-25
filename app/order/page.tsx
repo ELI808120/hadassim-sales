@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { NEIGHBORHOODS } from "@/lib/neighborhoods";
+import PhoneHelp from "@/components/phone-help";
 
 export default function OrderPage() {
   const [name, setName] = useState("");
@@ -75,6 +76,9 @@ export default function OrderPage() {
           {busy ? "שולח…" : "הזמן"}
         </button>
       </form>
+      <div className="form-narrow">
+        <PhoneHelp />
+      </div>
     </div>
   );
 }
