@@ -46,6 +46,12 @@ export function ensureSchema(): Promise<void> {
            )`,
           `CREATE UNIQUE INDEX IF NOT EXISTS hadassim_orders_call_id
              ON hadassim_orders(call_id) WHERE call_id IS NOT NULL`,
+          `CREATE TABLE IF NOT EXISTS hadassim_deliveries (
+             id INTEGER PRIMARY KEY AUTOINCREMENT,
+             quantity INTEGER NOT NULL,
+             delivered_at TEXT NOT NULL,
+             created_at TEXT NOT NULL DEFAULT (datetime('now'))
+           )`,
         ].map((sql) => ({ sql, args: [] })),
         "write"
       );
@@ -57,13 +63,26 @@ export function ensureSchema(): Promise<void> {
   return schemaReady;
 }
 
-export async function getSettings(): Promise<{ grower_total: number; price_per_unit: number }> {
+export async function getSettings(): Promise<{
+  grower_total: number;
+  price_per_unit: number;
+  last_ivr_at: string | null;
+}> {
   await ensureSchema();
-  const res = await db().execute("SELECT key, value FROM hadassim_settings WHERE key IN ('grower_total','price_per_unit')");
+  const res = await db().execute(
+    "SELECT key, value FROM hadassim_settings WHERE key IN ('grower_total','price_per_unit','last_ivr_at')"
+  );
   const map = new Map(res.rows.map((r) => [String(r.key), String(r.value)]));
+
+  // The grower total comes from the delivery log; the old setting is a fallback.
+  const del = await db().execute("SELECT COALESCE(SUM(quantity), 0) AS total FROM hadassim_deliveries");
+  const fromDeliveries = Number(del.rows[0]?.total ?? 0) || 0;
+  const fromSetting = Number(map.get("grower_total") ?? 0) || 0;
+
   return {
-    grower_total: Number(map.get("grower_total") ?? 0) || 0,
+    grower_total: fromDeliveries > 0 ? fromDeliveries : fromSetting,
     price_per_unit: Number(map.get("price_per_unit") ?? 0) || 0,
+    last_ivr_at: map.get("last_ivr_at") ?? null,
   };
 }
 

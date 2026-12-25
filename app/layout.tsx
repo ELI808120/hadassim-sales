@@ -1,7 +1,15 @@
 import type { Metadata } from "next";
 import { ClerkProvider } from "@clerk/nextjs";
 import { heIL } from "@clerk/localizations";
+import { Heebo } from "next/font/google";
 import "./globals.css";
+
+const heebo = Heebo({
+  subsets: ["hebrew", "latin"],
+  weight: ["400", "500", "600", "700"],
+  variable: "--font-heebo",
+  display: "swap",
+});
 
 export const metadata: Metadata = {
   title: "מכירת הדסים",
@@ -11,7 +19,7 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <ClerkProvider localization={heIL}>
-      <html lang="he" dir="rtl">
+      <html lang="he" dir="rtl" className={heebo.variable}>
         <body>{children}</body>
       </html>
     </ClerkProvider>

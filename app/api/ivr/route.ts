@@ -1,5 +1,5 @@
 import { NextRequest } from "next/server";
-import { db, ensureSchema } from "@/lib/db";
+import { db, ensureSchema, setSetting } from "@/lib/db";
 import { isNeighborhood } from "@/lib/neighborhoods";
 import { sayAndHangup, tapRead } from "@/lib/ivr";
 
@@ -42,6 +42,9 @@ async function handle(req: NextRequest): Promise<Response> {
       });
     }
   }
+
+  // Remember that the phone system is alive (shown as a status dot on the site).
+  setSetting("last_ivr_at", new Date().toISOString()).catch(() => {});
 
   if (p.hangup === "yes") return new Response("go_to_folder=hangup", { headers: TEXT });
 
