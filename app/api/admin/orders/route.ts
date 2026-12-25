@@ -1,11 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
-import { db, ensureSchema } from "@/lib/db";
+import { db, ensureSchema, logActivity } from "@/lib/db";
 import { isNeighborhood } from "@/lib/neighborhoods";
 import { checkAdmin } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
-/** Manual order added by the admin. */
+/** Manual order added by an admin or a booth operator. */
 export async function POST(req: NextRequest) {
   const access = await checkAdmin();
   if (!access.ok) return NextResponse.json({ error: access.reason }, { status: 403 });
@@ -31,6 +31,7 @@ export async function POST(req: NextRequest) {
             VALUES (?, ?, ?, ?, ?, ?, ?)`,
       args: [name, phone, neighborhood, Math.round(quantity), source, notes, body.taken ? 1 : 0],
     });
+    await logActivity(access.email, "create", "order", Number(res.lastInsertRowid), `הזמנה חדשה: ${name} (${quantity})`);
     return NextResponse.json({ ok: true, id: Number(res.lastInsertRowid) });
   } catch {
     return NextResponse.json({ error: "שגיאה בשמירה" }, { status: 500 });

@@ -19,16 +19,46 @@ type Order = {
 };
 type Delivery = { id: number; quantity: number; delivered_at: string; notes: string; created_at: string };
 type Tx = { id: number; agent_id: number; kind: string; amount: number; notes: string; created_at: string };
-type Admin = { email: string; fixed: boolean };
+type Admin = { email: string; fixed: boolean; role: "admin" | "operator" };
+type Activity = { id: number; at: string; actor: string; action: string; entity: string; entity_id: string; summary: string };
+type BackupMeta = { id: number; created_at: string; size: number };
 type Data = {
   settings: { grower_total: number; price_per_unit: number; last_ivr_at: string | null };
   agents: Agent[];
   orders: Order[];
   deliveries: Delivery[];
   transactions: Tx[];
+  activity: Activity[];
+  backups: BackupMeta[];
   admins: Admin[];
   me: string;
+  role: "admin" | "operator";
 };
+
+type ArchiveData = {
+  orders: (Order & { deleted_at: string })[];
+  agents: (Agent & { deleted_at: string })[];
+  deliveries: (Delivery & { deleted_at: string })[];
+  transactions: (Tx & { deleted_at: string; agent_name: string | null })[];
+};
+
+/** Smart search: phone digits without punctuation, and every word must match somewhere. */
+function matches(q: string, ...fields: (string | undefined)[]): boolean {
+  const needle = q.trim().toLowerCase();
+  if (!needle) return true;
+  const digits = needle.replace(/[^0-9]/g, "");
+  const hay = fields.map((f) => (f ?? "").toLowerCase()).join(" ");
+  const hadDigits = digits.length > 0 && digits === needle.replace(/[\s-]/g, "");
+  if (hadDigits) return fields.some((f) => (f ?? "").replace(/[^0-9]/g, "").includes(digits));
+  return needle.split(/\s+/).every((tok) => hay.includes(tok) || (tok.replace(/[^0-9]/g, "") !== "" && hay.replace(/[^0-9]/g, "").includes(tok.replace(/[^0-9]/g, ""))));
+}
+
+function fmtDateTime(iso: string): string {
+  if (!iso) return "";
+  const s = iso.replace("T", " ").slice(0, 16);
+  const [d, t] = s.split(" ");
+  return `${fmtDate(d)} ${t ?? ""}`.trim();
+}
 
 type Tab = "summary" | "agents" | "sales";
 type Filter = "all" | "ramot_alef" | "ramot_gimel" | "sanhedria";
@@ -83,6 +113,9 @@ export default function Dashboard({ adminEmail }: { adminEmail: string }) {
   const [confirm, setConfirm] = useState<ConfirmReq | null>(null);
   const [undo, setUndo] = useState<{ text: string; restore: () => Promise<boolean> } | null>(null);
   const undoTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [notify, setNotify] = useState("");
+  const [archive, setArchive] = useState<ArchiveData | null>(null);
+  const lastOrderId = useRef<number | null>(null);
 
   const [filter, setFilter] = useState<Filter>("all");
   const [query, setQuery] = useState("");
@@ -103,8 +136,26 @@ export default function Dashboard({ adminEmail }: { adminEmail: string }) {
         return;
       }
       setError("");
-      setData((await res.json()) as Data);
+      const next = (await res.json()) as Data;
+      setData(next);
       hasData.current = true;
+
+      // Alert when new phone/web orders arrive while the page is open.
+      const orders = next.orders;
+      const maxId = orders.reduce((m, o) => Math.max(m, o.id), 0);
+      if (lastOrderId.current !== null && maxId > lastOrderId.current) {
+        const fresh = orders.filter((o) => o.id > (lastOrderId.current ?? 0) && !o.taken);
+        if (fresh.length) {
+          const o = fresh[0];
+          setNotify(
+            fresh.length === 1
+              ? `הזמנה חדשה: ${o.name} · ${fmtNum(o.quantity)} הדסים · ${nbLabel(o.neighborhood)}`
+              : `${fresh.length} הזמנות חדשות התקבלו`
+          );
+          setTimeout(() => setNotify(""), 9000);
+        }
+      }
+      lastOrderId.current = maxId >= (lastOrderId.current ?? 0) ? maxId : lastOrderId.current;
     } catch {
       if (!hasData.current) setError("שגיאת רשת, נסה לרענן");
     } finally {
@@ -127,6 +178,63 @@ export default function Dashboard({ adminEmail }: { adminEmail: string }) {
       window.removeEventListener("focus", tick);
     };
   }, [load]);
+
+  // Remember the last used screen and filters after a refresh.
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem("hadassim-ui-v1");
+      if (!raw) return;
+      const ui = JSON.parse(raw) as Record<string, unknown>;
+      if (typeof ui.tab === "string") setTab(ui.tab as Tab);
+      if (typeof ui.filter === "string") setFilter(ui.filter as Filter);
+      if (typeof ui.query === "string") setQuery(ui.query);
+      if (typeof ui.onlyPending === "boolean") setOnlyPending(ui.onlyPending);
+      if (typeof ui.orderStatus === "string") setOrderStatus(ui.orderStatus as "all" | "pending" | "taken");
+      if (typeof ui.orderSource === "string") setOrderSource(ui.orderSource as "all" | "phone" | "manual");
+      if (typeof ui.onlyNotes === "boolean") setOnlyNotes(ui.onlyNotes);
+      if (typeof ui.agentQuery === "string") setAgentQuery(ui.agentQuery);
+      if (typeof ui.agentStatus === "string") setAgentStatus(ui.agentStatus as "all" | "take" | "debt" | "closed");
+      if (typeof ui.agentSort === "string") setAgentSort(ui.agentSort as "due" | "left" | "name");
+    } catch {
+      // ignore bad stored state
+    }
+  }, []);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(
+        "hadassim-ui-v1",
+        JSON.stringify({ tab, filter, query, onlyPending, orderStatus, orderSource, onlyNotes, agentQuery, agentStatus, agentSort })
+      );
+    } catch {
+      // ignore storage errors
+    }
+  }, [tab, filter, query, onlyPending, orderStatus, orderSource, onlyNotes, agentQuery, agentStatus, agentSort]);
+
+  // Booth operators only see the sales screen.
+  useEffect(() => {
+    if (data && data.role === "operator" && tab !== "sales") setTab("sales");
+  }, [data, tab]);
+
+  const openArchive = async () => {
+    try {
+      const res = await fetch("/api/admin/archive", { cache: "no-store" });
+      if (!res.ok) {
+        flash("שגיאה בטעינת הארכיון");
+        return;
+      }
+      setArchive((await res.json()) as ArchiveData);
+    } catch {
+      flash("שגיאת רשת");
+    }
+  };
+
+  const restoreFromArchive = async (table: string, id: number) => {
+    if (await api("/api/admin/archive", "POST", { table, id })) {
+      flash("הפריט שוחזר");
+      void openArchive();
+    }
+  };
 
   useEffect(() => {
     return () => {
@@ -298,6 +406,8 @@ export default function Dashboard({ adminEmail }: { adminEmail: string }) {
     });
   };
 
+  const visibleTabs = data.role === "operator" ? TABS.filter((t) => t.key === "sales") : TABS;
+
   const quickAction =
     tab === "agents" ? (
       <button className="btn small" onClick={() => setModal({ kind: "deliveryAdd" })}>
@@ -322,7 +432,7 @@ export default function Dashboard({ adminEmail }: { adminEmail: string }) {
             {refreshing && <span className="spinner tiny" aria-label="מתעדכן" />}
           </div>
           <nav className="tabs">
-            {TABS.map((t) => (
+            {visibleTabs.map((t) => (
               <button
                 key={t.key}
                 className={"tab" + (tab === t.key ? " active" : "")}
@@ -343,6 +453,12 @@ export default function Dashboard({ adminEmail }: { adminEmail: string }) {
 
       <div className="wrap">
         {msg && <div className="msg ok">{msg}</div>}
+        {notify && (
+          <div className="msg new-order">
+            <span>🔔 {notify}</span>
+            <button className="btn small" onClick={() => { setNotify(""); setTab("sales"); }}>להצגה</button>
+          </div>
+        )}
 
         {tab === "summary" && (
           <>
@@ -403,17 +519,41 @@ export default function Dashboard({ adminEmail }: { adminEmail: string }) {
               })}
             </div>
 
+            <TodayCard orders={data.orders} transactions={data.transactions} price={price} />
             <PhoneHelp compact />
+            <div className="card">
+              <div className="card-head">
+                <h2>ארכיון</h2>
+                <button className="btn ghost small" onClick={() => void openArchive()}>
+                  פתיחת ארכיון ושחזור
+                </button>
+              </div>
+              <p className="muted" style={{ margin: 0 }}>
+                פריטים שנמחקו נשמרים כאן וניתן להחזיר אותם בכל עת.
+              </p>
+            </div>
             <AdminsCard
               admins={data.admins}
               me={data.me || adminEmail}
-              onAdd={async (email) => {
-                const ok = await api("/api/admin/admins", "POST", { email });
-                if (ok) flash("המנהל נוסף");
+              onAdd={async (email, role) => {
+                const ok = await api("/api/admin/admins", "POST", { email, role });
+                if (ok) flash(role === "operator" ? "מפעיל הדוכן נוסף" : "המנהל נוסף");
+                return ok;
+              }}
+              onSetRole={async (email, role) => {
+                const ok = await api(`/api/admin/admins/${encodeURIComponent(email)}`, "PATCH", { role });
+                if (ok) flash("התפקיד עודכן");
                 return ok;
               }}
               onRemove={deleteAdmin}
             />
+            <BackupsCard
+              backups={data.backups}
+              onBackup={async () => {
+                if (await api("/api/admin/backup", "POST")) flash("גיבוי נוצר");
+              }}
+            />
+            <ActivityCard activity={data.activity} />
           </>
         )}
 
@@ -458,6 +598,7 @@ export default function Dashboard({ adminEmail }: { adminEmail: string }) {
             onlyNotes={onlyNotes}
             setOnlyNotes={setOnlyNotes}
             ivrActive={ivrActive}
+            canManage={data.role === "admin"}
             onToggle={async (o) => {
               await api(`/api/admin/orders/${o.id}`, "PATCH", { taken: o.taken ? 0 : 1 });
             }}
@@ -469,7 +610,7 @@ export default function Dashboard({ adminEmail }: { adminEmail: string }) {
       </div>
 
       <nav className="bottom-nav">
-        {TABS.map((t) => (
+        {visibleTabs.map((t) => (
           <button key={t.key} className={tab === t.key ? "active" : ""} onClick={() => setTab(t.key)}>
             <span className="ico">{t.icon}</span>
             <span>{t.label}</span>
@@ -665,6 +806,65 @@ export default function Dashboard({ adminEmail }: { adminEmail: string }) {
         </Modal>
       )}
 
+      {archive && (
+        <Modal title="ארכיון" onClose={() => setArchive(null)}>
+          <div className="archive-box">
+            {archive.orders.length + archive.agents.length + archive.deliveries.length + archive.transactions.length === 0 ? (
+              <div className="empty">הארכיון ריק</div>
+            ) : (
+              <>
+                {archive.orders.map((o) => (
+                  <div className="arc-row" key={`o${o.id}`}>
+                    <span className="pill">הזמנה</span>
+                    <span className="arc-main">
+                      {o.name} · {fmtNum(o.quantity)} · {nbLabel(o.neighborhood)}
+                      {o.notes ? ` · 📝 ${o.notes}` : ""}
+                    </span>
+                    <button className="btn ghost small" onClick={() => void restoreFromArchive("orders", o.id)}>
+                      שחזר
+                    </button>
+                  </div>
+                ))}
+                {archive.agents.map((a) => (
+                  <div className="arc-row" key={`a${a.id}`}>
+                    <span className="pill">סוכן</span>
+                    <span className="arc-main">
+                      {a.name} · הוזמן {fmtNum(a.allocated)}
+                    </span>
+                    <button className="btn ghost small" onClick={() => void restoreFromArchive("agents", a.id)}>
+                      שחזר
+                    </button>
+                  </div>
+                ))}
+                {archive.deliveries.map((d) => (
+                  <div className="arc-row" key={`d${d.id}`}>
+                    <span className="pill">משלוח</span>
+                    <span className="arc-main">
+                      {fmtNum(d.quantity)} · {fmtDate(d.delivered_at)}
+                      {d.notes ? ` · 📝 ${d.notes}` : ""}
+                    </span>
+                    <button className="btn ghost small" onClick={() => void restoreFromArchive("deliveries", d.id)}>
+                      שחזר
+                    </button>
+                  </div>
+                ))}
+                {archive.transactions.map((t) => (
+                  <div className="arc-row" key={`t${t.id}`}>
+                    <span className="pill">תנועה</span>
+                    <span className="arc-main">
+                      {t.agent_name ?? "—"} · {t.kind === "pickup" ? "איסוף" : "תשלום"} · {fmtNum(t.amount)}
+                    </span>
+                    <button className="btn ghost small" onClick={() => void restoreFromArchive("transactions", t.id)}>
+                      שחזר
+                    </button>
+                  </div>
+                ))}
+              </>
+            )}
+          </div>
+        </Modal>
+      )}
+
       {confirm && (
         <Modal title={confirm.title} onClose={() => setConfirm(null)} top>
           <p style={{ margin: "0 0 4px", lineHeight: 1.6 }}>{confirm.body}</p>
@@ -695,27 +895,30 @@ function AdminsCard({
   admins,
   me,
   onAdd,
+  onSetRole,
   onRemove,
 }: {
   admins: Admin[];
   me: string;
-  onAdd: (email: string) => Promise<boolean>;
+  onAdd: (email: string, role: "admin" | "operator") => Promise<boolean>;
+  onSetRole: (email: string, role: "admin" | "operator") => Promise<boolean>;
   onRemove: (email: string) => void;
 }) {
   const [email, setEmail] = useState("");
+  const [role, setRole] = useState<"admin" | "operator">("admin");
   const [busy, setBusy] = useState(false);
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!email.trim()) return;
     setBusy(true);
-    const ok = await onAdd(email.trim());
+    const ok = await onAdd(email.trim(), role);
     if (ok) setEmail("");
     setBusy(false);
   };
   return (
     <div className="card">
       <div className="card-head">
-        <h2>מנהלים</h2>
+        <h2>מנהלים ומפעילים</h2>
         <span className="muted">רק מי שכאן יכול להיכנס לאתר</span>
       </div>
       <div className="admin-list">
@@ -723,19 +926,30 @@ function AdminsCard({
           <div className="admin-row" key={a.email}>
             <span dir="ltr">{a.email}</span>
             {a.email === me && <span className="pill ok">אתה</span>}
+            <span className={"pill" + (a.role === "operator" ? " warn" : "")}>
+              {a.role === "operator" ? "מפעיל דוכן" : "מנהל"}
+            </span>
             {a.fixed ? (
-              <span className="pill">מוגדר במערכת</span>
+              <span className="muted" style={{ fontSize: 12 }}>מוגדר במערכת</span>
             ) : (
-              <button className="btn danger small" onClick={() => onRemove(a.email)}>
-                הסר
-              </button>
+              <>
+                <button
+                  className="btn ghost small"
+                  onClick={() => void onSetRole(a.email, a.role === "admin" ? "operator" : "admin")}
+                >
+                  {a.role === "admin" ? "הפוך למפעיל" : "הפוך למנהל"}
+                </button>
+                <button className="btn danger small" onClick={() => onRemove(a.email)}>
+                  הסר
+                </button>
+              </>
             )}
           </div>
         ))}
       </div>
       <form className="row" onSubmit={submit} style={{ marginTop: 12 }}>
         <div className="field" style={{ marginBottom: 0, flex: 1, minWidth: 200 }}>
-          <label>הוספת מנהל לפי כתובת מייל</label>
+          <label>הוספת משתמש לפי כתובת מייל</label>
           <input
             type="email"
             dir="ltr"
@@ -745,13 +959,136 @@ function AdminsCard({
             required
           />
         </div>
+        <div className="field" style={{ marginBottom: 0, minWidth: 140 }}>
+          <label>תפקיד</label>
+          <select value={role} onChange={(e) => setRole(e.target.value as "admin" | "operator")}>
+            <option value="admin">מנהל</option>
+            <option value="operator">מפעיל דוכן</option>
+          </select>
+        </div>
         <button className="btn" type="submit" disabled={busy}>
-          הוסף מנהל
+          הוסף
         </button>
       </form>
       <p className="muted" style={{ marginBottom: 0, marginTop: 8 }}>
-        המנהל צריך להתחבר עם אותו מייל של Google.
+        “מפעיל דוכן” רואה רק את מסך המכירה בשכונות, מסמן “נמסר” ומוסיף הזמנות, ואינו יכול למחוק או לשנות סוכנים ומגדל. המשתמש צריך להתחבר עם אותו מייל של Google.
       </p>
+    </div>
+  );
+}
+
+function TodayCard({ orders, transactions, price }: { orders: Order[]; transactions: Tx[]; price: number }) {
+  const todayStr = new Date().toISOString().slice(0, 10);
+  const takenToday = orders.filter((o) => o.taken && String(o.created_at).slice(0, 10) === todayStr);
+  const takenQty = takenToday.reduce((a, o) => a + o.quantity, 0);
+  const paymentsToday = transactions
+    .filter((t) => t.kind === "payment" && String(t.created_at).slice(0, 10) === todayStr)
+    .reduce((a, t) => a + t.amount, 0);
+  const newOrdersToday = orders.filter((o) => String(o.created_at).slice(0, 10) === todayStr);
+  return (
+    <div className="card today-card">
+      <div className="card-head">
+        <h2>סיכום היום · {fmtDate(todayStr)}</h2>
+      </div>
+      <div className="today-grid">
+        <div>
+          <span className="lbl">הזמנות חדשות היום</span>
+          <b>{fmtNum(newOrdersToday.length)}</b>
+        </div>
+        <div>
+          <span className="lbl">נמסר היום (הדסים)</span>
+          <b>{fmtNum(takenQty)}</b>
+        </div>
+        <div>
+          <span className="lbl">שווי שנמסר היום</span>
+          <b>{money(takenQty * price)}</b>
+        </div>
+        <div>
+          <span className="lbl">התקבל מסוכנים היום</span>
+          <b>{money(paymentsToday)}</b>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function BackupsCard({ backups, onBackup }: { backups: BackupMeta[]; onBackup: () => Promise<void> }) {
+  const [busy, setBusy] = useState(false);
+  return (
+    <div className="card">
+      <div className="card-head">
+        <h2>גיבויים</h2>
+        <button
+          className="btn ghost small"
+          disabled={busy}
+          onClick={async () => {
+            setBusy(true);
+            await onBackup();
+            setBusy(false);
+          }}
+        >
+          גבה עכשיו
+        </button>
+      </div>
+      <p className="muted" style={{ marginTop: 0 }}>
+        גיבוי אוטומטי פעם ביום ואפשר לגבות ידנית. נשמרים 30 הגיבויים האחרונים.
+      </p>
+      {backups.length === 0 ? (
+        <div className="muted">אין גיבויים עדיין</div>
+      ) : (
+        <div className="backup-list">
+          {backups.map((b) => (
+            <div className="backup-row" key={b.id}>
+              <span>{fmtDateTime(b.created_at)}</span>
+              <span className="muted">{Math.round(b.size / 1024)} KB</span>
+              <a className="btn ghost small" href={`/api/admin/backup?id=${b.id}`} download>
+                הורד
+              </a>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function ActivityCard({ activity }: { activity: Activity[] }) {
+  const entityLabel: Record<string, string> = {
+    agent: "סוכן",
+    order: "הזמנה",
+    delivery: "משלוח",
+    transaction: "תנועה",
+    admin: "משתמש",
+    settings: "הגדרות",
+  };
+  const actionLabel: Record<string, string> = {
+    create: "נוסף",
+    update: "עודכן",
+    delete: "נמחק",
+    restore: "שוחזר",
+  };
+  return (
+    <div className="card">
+      <div className="card-head">
+        <h2>היסטוריית פעולות</h2>
+      </div>
+      {activity.length === 0 ? (
+        <div className="muted">אין פעולות עדיין</div>
+      ) : (
+        <div className="activity-list">
+          {activity.map((a) => (
+            <div className="activity-row" key={a.id}>
+              <span className="pill">{actionLabel[a.action] ?? a.action}</span>
+              <span className="act-main">
+                <b>{entityLabel[a.entity] ?? a.entity}</b> · {a.summary}
+              </span>
+              <span className="muted act-meta">
+                {a.actor || "מערכת"} · {fmtDateTime(a.at)}
+              </span>
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
@@ -807,7 +1144,7 @@ function AgentsTab({
       if (agentStatus === "take" && leftTake <= 0) return false;
       if (agentStatus === "debt" && leftPay <= 0) return false;
       if (agentStatus === "closed" && (leftTake > 0 || leftPay > 0)) return false;
-      if (q && !a.name.includes(q) && !a.phone.includes(q) && !a.notes.includes(q)) return false;
+      if (q && !matches(q, a.name, a.phone, a.notes)) return false;
       return true;
     });
     return [...list].sort((a, b) => {
@@ -920,6 +1257,12 @@ function AgentsTab({
             <option value="left">מיון: נותר לקחת</option>
             <option value="name">מיון: שם</option>
           </select>
+          <a className="btn ghost small" href="/api/admin/export?type=agents" download>
+            ייצוא לאקסל
+          </a>
+          <button className="btn ghost small" onClick={() => window.print()}>
+            הדפסה
+          </button>
         </div>
 
         {rows.length === 0 ? (
@@ -1100,6 +1443,7 @@ function SalesTab({
   onlyNotes,
   setOnlyNotes,
   ivrActive,
+  canManage,
   onToggle,
   onEdit,
   onDelete,
@@ -1119,17 +1463,35 @@ function SalesTab({
   onlyNotes: boolean;
   setOnlyNotes: (v: boolean) => void;
   ivrActive: boolean;
+  canManage: boolean;
   onToggle: (o: Order) => Promise<void>;
   onEdit: (o: Order) => void;
   onDelete: (o: Order) => void;
   onAdd: () => void;
 }) {
   const sourceLabel: Record<string, string> = { phone: "טלפון", web: "אתר", manual: "ידני" };
+  const [dispatchMode, setDispatchMode] = useState(false);
+  const [copiedId, setCopiedId] = useState<number | null>(null);
+
+  const shareOrder = async (o: Order) => {
+    const text = `שלום ${o.name}, ההזמנה שלך להדסים: ${o.quantity} יחידות, ${nbLabel(o.neighborhood)} 🎉`;
+    try {
+      if (typeof navigator !== "undefined" && navigator.share) {
+        await navigator.share({ title: "מכירת הדסים", text });
+        return;
+      }
+      await navigator.clipboard.writeText(o.phone ? `${text} (${o.phone})` : text);
+      setCopiedId(o.id);
+      setTimeout(() => setCopiedId(null), 2000);
+    } catch {
+      // user cancelled share
+    }
+  };
 
   const list = useMemo(() => {
-    const q = query.trim();
     return orders.filter((o) => {
       if (filter !== "all" && o.neighborhood !== filter) return false;
+      if (dispatchMode && o.taken) return false;
       if (onlyPending && o.taken) return false;
       if (orderStatus === "pending" && o.taken) return false;
       if (orderStatus === "taken" && !o.taken) return false;
@@ -1138,10 +1500,10 @@ function SalesTab({
         if (orderSource === "manual" && o.source === "phone") return false;
       }
       if (onlyNotes && !o.notes) return false;
-      if (q && !o.name.includes(q) && !o.phone.includes(q) && !o.notes.includes(q)) return false;
+      if (query.trim() && !matches(query, o.name, o.phone, o.notes)) return false;
       return true;
     });
-  }, [orders, filter, query, onlyPending, orderStatus, orderSource, onlyNotes]);
+  }, [orders, filter, query, onlyPending, orderStatus, orderSource, onlyNotes, dispatchMode]);
 
   const totalQty = list.reduce((a, x) => a + x.quantity, 0);
   const pendingQty = list.filter((o) => !o.taken).reduce((a, x) => a + x.quantity, 0);
@@ -1168,10 +1530,16 @@ function SalesTab({
           <input
             className="search"
             type="search"
+            list="order-suggestions"
             placeholder="חפש לפי שם, טלפון או הערה..."
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
+          <datalist id="order-suggestions">
+            {orders.map((o) => (
+              <option key={o.id} value={o.name} />
+            ))}
+          </datalist>
           <select
             className="filter-select"
             value={orderStatus}
@@ -1207,6 +1575,22 @@ function SalesTab({
           <button className="btn ghost small" onClick={onAdd}>
             + הזמנה
           </button>
+          <button
+            className={"toggle-btn" + (dispatchMode ? " on" : "")}
+            onClick={() => setDispatchMode(!dispatchMode)}
+          >
+            {dispatchMode ? "מצב חלוקה פעיל ✓" : "מצב חלוקה"}
+          </button>
+          {canManage && (
+            <>
+              <a className="btn ghost small" href="/api/admin/export?type=orders" download>
+                ייצוא לאקסל
+              </a>
+              <button className="btn ghost small" onClick={() => window.print()}>
+                הדפסה
+              </button>
+            </>
+          )}
           <a
             className="phone-status"
             href="tel:+972772292731"
@@ -1221,7 +1605,38 @@ function SalesTab({
 
       <div className="card">
         {list.length === 0 ? (
-          <div className="empty">אין הזמנות להצגה</div>
+          <div className="empty">{dispatchMode ? "אין מי שנותר לחלק" : "אין הזמנות להצגה"}</div>
+        ) : dispatchMode ? (
+          <div className="dispatch-list">
+            {list.map((o) => (
+              <div className="dispatch-card" key={o.id}>
+                <div className="dc-info">
+                  <div className="dc-name">{o.name}</div>
+                  <div className="dc-sub">
+                    {nbLabel(o.neighborhood)} · {o.source === "phone" ? "📞" : "✎"}
+                  </div>
+                  {o.phone && (
+                    <a className="dc-phone" href={`tel:${o.phone}`}>
+                      📞 {o.phone}
+                    </a>
+                  )}
+                  {o.notes && <div className="dc-note">📝 {o.notes}</div>}
+                </div>
+                <div className="dc-qty">
+                  <span>{fmtNum(o.quantity)}</span>
+                  <small>הדסים</small>
+                </div>
+                <div className="dc-actions">
+                  <button className="btn taken-btn" onClick={() => onToggle(o)}>
+                    נמסר ✓
+                  </button>
+                  <button className="btn ghost small" onClick={() => void shareOrder(o)}>
+                    {copiedId === o.id ? "הועתק" : "שלח SMS"}
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
         ) : (
           <>
             <div className="orders-table-wrap table-scroll">
@@ -1271,12 +1686,19 @@ function SalesTab({
                         )}
                       </td>
                       <td>
-                        <button className="btn ghost small" onClick={() => onEdit(o)}>
-                          ערוך
+                        <button className="btn ghost small" onClick={() => void shareOrder(o)}>
+                          {copiedId === o.id ? "הועתק" : "שתף"}
                         </button>{" "}
-                        <button className="btn danger small" onClick={() => onDelete(o)}>
-                          מחק
-                        </button>
+                        {canManage && (
+                          <>
+                            <button className="btn ghost small" onClick={() => onEdit(o)}>
+                              ערוך
+                            </button>{" "}
+                            <button className="btn danger small" onClick={() => onDelete(o)}>
+                              מחק
+                            </button>
+                          </>
+                        )}
                       </td>
                     </tr>
                   ))}
@@ -1301,17 +1723,22 @@ function SalesTab({
                     {o.notes && <div className="ph">📝 {o.notes}</div>}
                   </div>
                   <span className="qty">{fmtNum(o.quantity)}</span>
-                  <details className="row-menu">
-                    <summary>⋯</summary>
-                    <div className="row-menu-items">
-                      <button className="btn ghost small" onClick={() => onEdit(o)}>
-                        ערוך
-                      </button>
-                      <button className="btn danger small" onClick={() => onDelete(o)}>
-                        מחק
-                      </button>
-                    </div>
-                  </details>
+                  <button className="btn ghost small" onClick={() => void shareOrder(o)} title="שלח הודעת SMS">
+                    {copiedId === o.id ? "✓" : "✉"}
+                  </button>
+                  {canManage && (
+                    <details className="row-menu">
+                      <summary>⋯</summary>
+                      <div className="row-menu-items">
+                        <button className="btn ghost small" onClick={() => onEdit(o)}>
+                          ערוך
+                        </button>
+                        <button className="btn danger small" onClick={() => onDelete(o)}>
+                          מחק
+                        </button>
+                      </div>
+                    </details>
+                  )}
                 </div>
               ))}
             </div>

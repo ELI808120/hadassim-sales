@@ -1,13 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
-import { db, ensureSchema, parseId } from "@/lib/db";
-import { checkAdmin } from "@/lib/auth";
+import { db, ensureSchema, logActivity, parseId } from "@/lib/db";
+import { canManage, checkAdmin } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
-/** Deletes a transaction and removes its amount from the agent totals. */
+/** Moves a transaction to the archive and removes its amount from the agent totals. */
 export async function DELETE(_req: NextRequest, ctx: { params: Promise<{ id: string }> }) {
   const access = await checkAdmin();
   if (!access.ok) return NextResponse.json({ error: access.reason }, { status: 403 });
+  if (!canManage(access)) return NextResponse.json({ error: "אין הרשאה" }, { status: 403 });
 
   try {
     const id = parseId((await ctx.params).id);
@@ -15,7 +16,7 @@ export async function DELETE(_req: NextRequest, ctx: { params: Promise<{ id: str
 
     await ensureSchema();
     const res = await db().execute({
-      sql: "SELECT id, agent_id, kind, amount FROM hadassim_agent_transactions WHERE id = ?",
+      sql: "SELECT id, agent_id, kind, amount FROM hadassim_agent_transactions WHERE id = ? AND deleted_at IS NULL",
       args: [id],
     });
     if (!res.rows.length) return NextResponse.json({ error: "התנועה לא נמצאה" }, { status: 404 });
@@ -31,10 +32,11 @@ export async function DELETE(_req: NextRequest, ctx: { params: Promise<{ id: str
           sql: `UPDATE hadassim_agents SET ${col} = ${maxExpr} WHERE id = ?`,
           args: [amount, agentId],
         },
-        { sql: "DELETE FROM hadassim_agent_transactions WHERE id = ?", args: [id] },
+        { sql: "UPDATE hadassim_agent_transactions SET deleted_at = ? WHERE id = ?", args: [new Date().toISOString(), id] },
       ],
       "write"
     );
+    await logActivity(access.email, "delete", "transaction", id, "תנועה הועברה לארכיון");
     return NextResponse.json({ ok: true });
   } catch {
     return NextResponse.json({ error: "שגיאה במחיקה" }, { status: 500 });

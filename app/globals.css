@@ -1037,6 +1037,275 @@ textarea:focus {
   margin-inline-start: auto;
 }
 
+/* ---------- New order banner, today, backups, activity, archive, dispatch ---------- */
+
+.msg.new-order {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  background: var(--warn-bg);
+  color: var(--warn-ink);
+  font-weight: 500;
+}
+
+.today-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.today-grid div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.today-grid .lbl {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.today-grid b {
+  font-size: 20px;
+  font-variant-numeric: tabular-nums;
+}
+
+.backup-list,
+.activity-list,
+.archive-box {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 280px;
+  overflow-y: auto;
+}
+
+.backup-row,
+.activity-row,
+.arc-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 13.5px;
+}
+
+.backup-row:last-child,
+.activity-row:last-child,
+.arc-row:last-child {
+  border-bottom: 0;
+}
+
+.backup-row > span:first-child {
+  flex: 1;
+}
+
+.act-main,
+.arc-main {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.act-meta {
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.dispatch-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.dispatch-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 12px 14px;
+  background: #fff;
+  flex-wrap: wrap;
+}
+
+.dc-info {
+  flex: 1 1 160px;
+  min-width: 0;
+}
+
+.dc-name {
+  font-weight: 700;
+  font-size: 16px;
+}
+
+.dc-sub {
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.dc-phone {
+  display: inline-block;
+  font-size: 13.5px;
+  font-variant-numeric: tabular-nums;
+  text-decoration: none;
+  direction: ltr;
+  color: var(--green-2);
+  margin-top: 2px;
+}
+
+.dc-note {
+  font-size: 13px;
+  color: var(--warn-ink);
+  margin-top: 3px;
+}
+
+.dc-qty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 54px;
+}
+
+.dc-qty span {
+  font-size: 24px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+}
+
+.dc-qty small {
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.dc-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.btn.taken-btn {
+  background: var(--green);
+  font-weight: 600;
+  min-height: 44px;
+  padding: 8px 18px;
+  font-size: 15px;
+}
+
+/* ---------- Dark mode (follows the device setting) ---------- */
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #111315;
+    --card: #1b1e21;
+    --ink: #eef0f2;
+    --muted: #9aa0a6;
+    --line: #2c3135;
+    --green: #6fcf97;
+    --green-2: #52b788;
+    --green-soft: #1e3329;
+    --warn-bg: #33291a;
+    --warn-ink: #e6b566;
+    --bad-bg: #3a1f1f;
+    --bad-ink: #f2a3a3;
+    --shadow: none;
+  }
+  .header,
+  .bottom-nav,
+  .sticky-bar {
+    background: rgba(27, 30, 33, 0.96);
+  }
+  .header {
+    background: rgba(27, 30, 33, 0.94);
+  }
+  table.data th,
+  table.data tfoot th,
+  table.data tfoot td,
+  table.data tbody tr:hover,
+  .order-row:hover {
+    background: #22262a;
+  }
+  .segmented {
+    background: #262b2f;
+  }
+  .segmented button.active,
+  .toggle-btn,
+  .dispatch-card,
+  .agent-card,
+  .modal,
+  input,
+  select,
+  textarea,
+  .sort-select,
+  .filter-select {
+    background: var(--card);
+    color: var(--ink);
+  }
+  .modal-actions {
+    background: var(--card);
+  }
+  .btn {
+    color: #0c1a12;
+  }
+  .btn.ghost {
+    color: var(--green);
+  }
+  .btn.danger {
+    color: var(--bad-ink);
+  }
+  .badge-n {
+    background: #262b2f;
+  }
+  .bar {
+    background: #2c3135;
+  }
+}
+
+/* ---------- Print ---------- */
+
+@media print {
+  .header,
+  .bottom-nav,
+  .sticky-bar,
+  .controls,
+  .undo-toast,
+  .msg,
+  .card-head .btn,
+  .row-menu,
+  .btn,
+  .phone-help,
+  .order-cards,
+  .agents-cards {
+    display: none !important;
+  }
+  body {
+    background: #fff;
+  }
+  .wrap {
+    padding: 0;
+    max-width: none;
+  }
+  .card {
+    border: 0;
+    box-shadow: none;
+    padding: 0;
+    margin: 0 0 12px;
+  }
+  table.data th,
+  table.data td {
+    font-size: 11px;
+    padding: 5px 6px;
+  }
+  table.data tfoot th,
+  table.data tfoot td {
+    position: static;
+  }
+}
+
 /* ---------- Status dot ---------- */
 
 .phone-status {
@@ -1210,6 +1479,9 @@ textarea:focus {
     max-width: calc(100vw - 24px);
   }
   .kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .today-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .neigh-cards {

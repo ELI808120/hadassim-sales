@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { db, ensureSchema } from "@/lib/db";
-import { checkAdmin } from "@/lib/auth";
+import { db, ensureSchema, logActivity } from "@/lib/db";
+import { canManage, checkAdmin } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
@@ -8,6 +8,7 @@ export const dynamic = "force-dynamic";
 export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string }> }) {
   const access = await checkAdmin();
   if (!access.ok) return NextResponse.json({ error: access.reason }, { status: 403 });
+  if (!canManage(access)) return NextResponse.json({ error: "אין הרשאה" }, { status: 403 });
 
   try {
     const agentId = Number((await ctx.params).id);
@@ -25,7 +26,7 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
     }
 
     await ensureSchema();
-    const agent = await db().execute({ sql: "SELECT id FROM hadassim_agents WHERE id = ?", args: [agentId] });
+    const agent = await db().execute({ sql: "SELECT id, name FROM hadassim_agents WHERE id = ? AND deleted_at IS NULL", args: [agentId] });
     if (!agent.rows.length) return NextResponse.json({ error: "הסוכן לא נמצא" }, { status: 404 });
 
     const value = kind === "pickup" ? Math.round(amount) : amount;
@@ -38,6 +39,7 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
       sql: `UPDATE hadassim_agents SET ${col} = ${col} + ? WHERE id = ?`,
       args: [value, agentId],
     });
+    await logActivity(access.email, "create", "transaction", Number(tx.lastInsertRowid), `${kind === "pickup" ? "איסוף" : "תשלום"} אצל ${String(agent.rows[0].name)}: ${value}`);
     return NextResponse.json({ ok: true, id: Number(tx.lastInsertRowid) });
   } catch {
     return NextResponse.json({ error: "שגיאה בשמירה" }, { status: 500 });

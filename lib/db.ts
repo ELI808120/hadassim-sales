@@ -71,28 +71,41 @@ export function ensureSchema(): Promise<void> {
              email TEXT PRIMARY KEY,
              created_at TEXT NOT NULL DEFAULT (datetime('now'))
            )`,
+          `CREATE TABLE IF NOT EXISTS hadassim_activity (
+             id INTEGER PRIMARY KEY AUTOINCREMENT,
+             at TEXT NOT NULL DEFAULT (datetime('now')),
+             actor TEXT NOT NULL DEFAULT '',
+             action TEXT NOT NULL,
+             entity TEXT NOT NULL,
+             entity_id TEXT NOT NULL DEFAULT '',
+             summary TEXT NOT NULL DEFAULT ''
+           )`,
+          `CREATE TABLE IF NOT EXISTS hadassim_backups (
+             id INTEGER PRIMARY KEY AUTOINCREMENT,
+             created_at TEXT NOT NULL DEFAULT (datetime('now')),
+             data TEXT NOT NULL
+           )`,
         ].map((sql) => ({ sql, args: [] })),
         "write"
       );
 
       // Upgrade older tables: add columns that did not exist yet.
       const alters: string[] = [];
-      if (!(await hasColumn("hadassim_agents", "phone"))) {
-        alters.push("ALTER TABLE hadassim_agents ADD COLUMN phone TEXT NOT NULL DEFAULT ''");
-      }
-      if (!(await hasColumn("hadassim_agents", "notes"))) {
-        alters.push("ALTER TABLE hadassim_agents ADD COLUMN notes TEXT NOT NULL DEFAULT ''");
-      }
-      if (!(await hasColumn("hadassim_deliveries", "notes"))) {
-        alters.push("ALTER TABLE hadassim_deliveries ADD COLUMN notes TEXT NOT NULL DEFAULT ''");
-      }
-      if (!(await hasColumn("hadassim_orders", "notes"))) {
-        alters.push("ALTER TABLE hadassim_orders ADD COLUMN notes TEXT NOT NULL DEFAULT ''");
-      }
+      const add = async (table: string, column: string, def: string) => {
+        if (!(await hasColumn(table, column))) alters.push(`ALTER TABLE ${table} ADD COLUMN ${column} ${def}`);
+      };
+      await add("hadassim_agents", "phone", "TEXT NOT NULL DEFAULT ''");
+      await add("hadassim_agents", "notes", "TEXT NOT NULL DEFAULT ''");
+      await add("hadassim_deliveries", "notes", "TEXT NOT NULL DEFAULT ''");
+      await add("hadassim_orders", "notes", "TEXT NOT NULL DEFAULT ''");
+      await add("hadassim_agents", "deleted_at", "TEXT");
+      await add("hadassim_deliveries", "deleted_at", "TEXT");
+      await add("hadassim_orders", "deleted_at", "TEXT");
+      await add("hadassim_agent_transactions", "deleted_at", "TEXT");
+      await add("hadassim_admins", "role", "TEXT NOT NULL DEFAULT 'admin'");
       if (alters.length) {
         await c.batch(alters.map((sql) => ({ sql, args: [] })), "write");
       }
-      // Move the old single agent note into the new notes column.
       await c.execute("UPDATE hadassim_agents SET notes = note WHERE notes = '' AND note <> ''");
     })().catch((e) => {
       schemaReady = null;
@@ -113,8 +126,9 @@ export async function getSettings(): Promise<{
   );
   const map = new Map(res.rows.map((r) => [String(r.key), String(r.value)]));
 
-  // The grower total comes from the delivery log; the old setting is a fallback.
-  const del = await db().execute("SELECT COALESCE(SUM(quantity), 0) AS total FROM hadassim_deliveries");
+  const del = await db().execute(
+    "SELECT COALESCE(SUM(quantity), 0) AS total FROM hadassim_deliveries WHERE deleted_at IS NULL"
+  );
   const fromDeliveries = Number(del.rows[0]?.total ?? 0) || 0;
   const fromSetting = Number(map.get("grower_total") ?? 0) || 0;
 
@@ -132,6 +146,24 @@ export async function setSetting(key: string, value: string): Promise<void> {
           ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
     args: [key, value],
   });
+}
+
+export async function logActivity(
+  actor: string,
+  action: string,
+  entity: string,
+  entityId: string | number,
+  summary: string
+): Promise<void> {
+  try {
+    await ensureSchema();
+    await db().execute({
+      sql: "INSERT INTO hadassim_activity (actor, action, entity, entity_id, summary) VALUES (?, ?, ?, ?, ?)",
+      args: [actor, action, entity, String(entityId), summary],
+    });
+  } catch {
+    // Activity log must never break the main action.
+  }
 }
 
 export function parseId(raw: string): number | null {

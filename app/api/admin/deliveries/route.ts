@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { db, ensureSchema, parseId } from "@/lib/db";
-import { checkAdmin } from "@/lib/auth";
+import { db, ensureSchema, logActivity, parseId } from "@/lib/db";
+import { canManage, checkAdmin } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
@@ -12,6 +12,7 @@ function cleanDate(raw: unknown): string {
 export async function POST(req: NextRequest) {
   const access = await checkAdmin();
   if (!access.ok) return NextResponse.json({ error: access.reason }, { status: 403 });
+  if (!canManage(access)) return NextResponse.json({ error: "אין הרשאה" }, { status: 403 });
 
   try {
     const body = (await req.json()) as { quantity?: unknown; delivered_at?: unknown; notes?: unknown };
@@ -24,6 +25,7 @@ export async function POST(req: NextRequest) {
       sql: "INSERT INTO hadassim_deliveries (quantity, delivered_at, notes) VALUES (?, ?, ?)",
       args: [Math.round(quantity), cleanDate(body.delivered_at), String(body.notes ?? "").trim()],
     });
+    await logActivity(access.email, "create", "delivery", Number(res.lastInsertRowid), `משלוח חדש: ${Math.round(quantity)}`);
     return NextResponse.json({ ok: true, id: Number(res.lastInsertRowid) });
   } catch {
     return NextResponse.json({ error: "שגיאה בשמירה" }, { status: 500 });
@@ -33,6 +35,7 @@ export async function POST(req: NextRequest) {
 export async function PATCH(req: NextRequest) {
   const access = await checkAdmin();
   if (!access.ok) return NextResponse.json({ error: access.reason }, { status: 403 });
+  if (!canManage(access)) return NextResponse.json({ error: "אין הרשאה" }, { status: 403 });
 
   try {
     const id = parseId(req.nextUrl.searchParams.get("id") ?? "");
@@ -60,6 +63,7 @@ export async function PATCH(req: NextRequest) {
     await ensureSchema();
     args.push(id);
     await db().execute({ sql: `UPDATE hadassim_deliveries SET ${fields.join(", ")} WHERE id = ?`, args });
+    await logActivity(access.email, "update", "delivery", id, "עודכן משלוח");
     return NextResponse.json({ ok: true });
   } catch {
     return NextResponse.json({ error: "שגיאה בשמירה" }, { status: 500 });
@@ -69,12 +73,14 @@ export async function PATCH(req: NextRequest) {
 export async function DELETE(req: NextRequest) {
   const access = await checkAdmin();
   if (!access.ok) return NextResponse.json({ error: access.reason }, { status: 403 });
+  if (!canManage(access)) return NextResponse.json({ error: "אין הרשאה" }, { status: 403 });
 
   try {
     const id = parseId(req.nextUrl.searchParams.get("id") ?? "");
     if (!id) return NextResponse.json({ error: "מזהה לא תקין" }, { status: 400 });
     await ensureSchema();
-    await db().execute({ sql: "DELETE FROM hadassim_deliveries WHERE id = ?", args: [id] });
+    await db().execute({ sql: "UPDATE hadassim_deliveries SET deleted_at = ? WHERE id = ? AND deleted_at IS NULL", args: [new Date().toISOString(), id] });
+    await logActivity(access.email, "delete", "delivery", id, "משלוח הועבר לארכיון");
     return NextResponse.json({ ok: true });
   } catch {
     return NextResponse.json({ error: "שגיאה במחיקה" }, { status: 500 });
