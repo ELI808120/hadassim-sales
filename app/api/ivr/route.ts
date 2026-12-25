@@ -1,0 +1,125 @@
+import { NextRequest } from "next/server";
+import { db, ensureSchema } from "@/lib/db";
+import { isNeighborhood } from "@/lib/neighborhoods";
+import { sayAndHangup, tapRead } from "@/lib/ivr";
+
+export const dynamic = "force-dynamic";
+
+const TEXT = { "content-type": "text/plain; charset=utf-8" };
+
+async function readParams(req: NextRequest): Promise<Record<string, string>> {
+  const out: Record<string, string> = {};
+  req.nextUrl.searchParams.forEach((v, k) => {
+    out[k] = v;
+  });
+  if (req.method === "POST") {
+    try {
+      const ct = req.headers.get("content-type") ?? "";
+      if (ct.includes("application/json")) {
+        const body = (await req.json()) as Record<string, unknown>;
+        for (const [k, v] of Object.entries(body)) out[k] = String(v ?? "");
+      } else {
+        const form = await req.formData();
+        form.forEach((v, k) => {
+          out[k] = String(v);
+        });
+      }
+    } catch {
+      // Body may be empty; query params are enough.
+    }
+  }
+  return out;
+}
+
+async function handle(req: NextRequest): Promise<Response> {
+  const p = await readParams(req);
+
+  // Yemot sends these on every request; without them this is not a Yemot call.
+  for (const key of ["ApiCallId", "ApiPhone", "ApiDID", "ApiExtension"]) {
+    if (!(key in p)) {
+      return new Response(JSON.stringify({ message: "the request is not valid yemot request" }), {
+        headers: { "content-type": "application/json" },
+      });
+    }
+  }
+
+  if (p.hangup === "yes") return new Response("go_to_folder=hangup", { headers: TEXT });
+
+  const neighborhood = (p.val_1 ?? "").trim();
+  const qtyRaw = (p.val_2 ?? "").trim();
+  const name = (p.val_3 ?? "").trim();
+
+  if (!neighborhood) {
+    return new Response(
+      tapRead("ברוכים הבאים למכירת הדסים, הקש 1 לרמות א, 2 לרמות ג, 3 לסנהדריה", {
+        valName: "val_1",
+        minDigits: 1,
+        maxDigits: 1,
+        digitsAllowed: [1, 2, 3],
+      }),
+      { headers: TEXT }
+    );
+  }
+
+  const neighborhoods: Record<string, string> = { "1": "ramot_alef", "2": "ramot_gimel", "3": "sanhedria" };
+  if (!neighborhoods[neighborhood]) {
+    return new Response(
+      tapRead("בחירה לא תקינה, הקש 1 לרמות א, 2 לרמות ג, 3 לסנהדריה", {
+        valName: "val_1",
+        minDigits: 1,
+        maxDigits: 1,
+        digitsAllowed: [1, 2, 3],
+      }),
+      { headers: TEXT }
+    );
+  }
+
+  const qty = Number(qtyRaw);
+  if (!qtyRaw || !Number.isFinite(qty) || qty < 1 || qty > 500) {
+    return new Response(
+      tapRead("הקש את הכמות הרצויה ולאחר מכן סולמית", {
+        valName: "val_2",
+        minDigits: 1,
+        maxDigits: 3,
+      }),
+      { headers: TEXT }
+    );
+  }
+
+  if (!name) {
+    return new Response(
+      tapRead("הקלד את שמך בעזרת המקשים ולאחר מכן סולמית", {
+        valName: "val_3",
+        minDigits: 2,
+        maxDigits: 20,
+        playback: "HebrewKeyboard",
+      }),
+      { headers: TEXT }
+    );
+  }
+
+  const nb = neighborhoods[neighborhood];
+  if (!isNeighborhood(nb)) {
+    return new Response(sayAndHangup("שגיאה בבחירת השכונה"), { headers: TEXT });
+  }
+
+  await ensureSchema();
+  await db().execute({
+    sql: `INSERT OR IGNORE INTO hadassim_orders (name, phone, neighborhood, quantity, source, call_id)
+          VALUES (?, ?, ?, ?, 'phone', ?)`,
+    args: [name, p.ApiPhone ?? "", nb, Math.round(qty), p.ApiCallId],
+  });
+
+  return new Response(
+    sayAndHangup("תודה, ההזמנה נרשמה, שתהיה שנה טובה"),
+    { headers: TEXT }
+  );
+}
+
+export async function GET(req: NextRequest) {
+  return handle(req);
+}
+
+export async function POST(req: NextRequest) {
+  return handle(req);
+}

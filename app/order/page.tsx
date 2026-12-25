@@ -1,0 +1,80 @@
+"use client";
+
+import { useState } from "react";
+import { NEIGHBORHOODS } from "@/lib/neighborhoods";
+
+export default function OrderPage() {
+  const [name, setName] = useState("");
+  const [phone, setPhone] = useState("");
+  const [neighborhood, setNeighborhood] = useState<string>("ramot_alef");
+  const [quantity, setQuantity] = useState("1");
+  const [status, setStatus] = useState<{ ok: boolean; text: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    setStatus(null);
+    try {
+      const res = await fetch("/api/orders", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ name, phone, neighborhood, quantity: Number(quantity) }),
+      });
+      const body = (await res.json()) as { error?: string };
+      if (!res.ok) {
+        setStatus({ ok: false, text: body.error ?? "שגיאה" });
+      } else {
+        setStatus({ ok: true, text: `תודה ${name}! ההזמנה נרשמה: ${quantity} הדסים, ${NEIGHBORHOODS.find((n) => n.key === neighborhood)?.label}` });
+        setName("");
+        setPhone("");
+        setQuantity("1");
+      }
+    } catch {
+      setStatus({ ok: false, text: "שגיאת רשת" });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="center">
+      <form className="card form-narrow" onSubmit={submit}>
+        <h1 style={{ marginTop: 0, fontSize: 22 }}>הזמנת הדסים</h1>
+        {status && <div className={"msg " + (status.ok ? "ok" : "err")}>{status.text}</div>}
+        <div className="field" style={{ marginBottom: 10 }}>
+          <label>שם</label>
+          <input type="text" value={name} onChange={(e) => setName(e.target.value)} required />
+        </div>
+        <div className="field" style={{ marginBottom: 10 }}>
+          <label>טלפון (לא חובה)</label>
+          <input type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} />
+        </div>
+        <div className="field" style={{ marginBottom: 10 }}>
+          <label>שכונה</label>
+          <select value={neighborhood} onChange={(e) => setNeighborhood(e.target.value)}>
+            {NEIGHBORHOODS.map((n) => (
+              <option key={n.key} value={n.key}>
+                {n.label}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="field" style={{ marginBottom: 14 }}>
+          <label>כמות</label>
+          <input
+            type="number"
+            min={1}
+            max={500}
+            value={quantity}
+            onChange={(e) => setQuantity(e.target.value)}
+            required
+          />
+        </div>
+        <button className="btn" type="submit" disabled={busy}>
+          {busy ? "שולח…" : "הזמן"}
+        </button>
+      </form>
+    </div>
+  );
+}
