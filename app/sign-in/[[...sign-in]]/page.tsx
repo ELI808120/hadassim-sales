@@ -4,12 +4,16 @@ import PasswordLogin from "@/components/password-login";
 export default function SignInPage() {
   return (
     <div className="center">
-      <h1 style={{ margin: 0 }}>מכירת הדסים</h1>
+      <div className="auth-brand">
+        <div className="auth-logo">🌿</div>
+        <h1 className="auth-title">מכירת הדסים</h1>
+        <p className="auth-sub">כניסה לניהול המכירה</p>
+      </div>
       <PasswordLogin />
-      <div className="form-narrow" style={{ display: "flex", alignItems: "center", gap: 10, color: "var(--muted)", fontSize: 13 }}>
-        <span style={{ flex: 1, height: 1, background: "var(--border, #e5e7eb)" }} />
+      <div className="auth-divider form-narrow">
+        <span />
         או התחברות עם גוגל
-        <span style={{ flex: 1, height: 1, background: "var(--border, #e5e7eb)" }} />
+        <span />
       </div>
       <SignIn routing="hash" />
     </div>

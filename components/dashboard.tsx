@@ -478,15 +478,26 @@ export default function Dashboard({ adminEmail }: { adminEmail: string }) {
           </div>
         )}
 
+        <div className="page-head">
+          <h1>{TABS.find((t) => t.key === tab)?.label}</h1>
+          <p>
+            {tab === "summary"
+              ? "סקירה כללית: מלאי, חלוקה לסוכנים, גבייה ומכירה בשכונות."
+              : tab === "agents"
+                ? "משלוחים מהמגדל, סוכנים, איסופים ותשלומים."
+                : "כל ההזמנות לפי שכונה. אפשר לסמן מי כבר לקח."}
+          </p>
+        </div>
+
         {tab === "summary" && (
           <>
             <div className="kpis">
-              <div className="kpi">
+              <div className="kpi k1">
                 <div className="k-label">סה״כ מהמגדל</div>
                 <div className="k-value">{fmtNum(growerTotal)}</div>
                 <div className="k-sub">נותרו במלאי לחלוקה: {fmtNum(Math.max(0, growerTotal - sumAllocated))}</div>
               </div>
-              <div className="kpi">
+              <div className="kpi k2">
                 <div className="k-label">חלוקה לסוכנים</div>
                 <div className="k-value">
                   {fmtNum(sumTaken)} <span style={{ fontSize: 14, fontWeight: 500, color: "var(--muted)" }}>/ {fmtNum(sumAllocated)}</span>
@@ -496,14 +507,14 @@ export default function Dashboard({ adminEmail }: { adminEmail: string }) {
                   <span style={{ width: sumAllocated ? Math.min(100, (sumTaken / sumAllocated) * 100) + "%" : "0%" }} />
                 </div>
               </div>
-              <div className="kpi">
+              <div className="kpi k3">
                 <div className="k-label">מצב גבייה (סוכנים)</div>
                 <div className="k-value">{money(sumPaid)}</div>
                 <div className={"k-sub" + (sumDue - sumPaid > 0 ? " bad" : " ok")}>
                   יתרה לגבייה: {money(sumDue - sumPaid)}
                 </div>
               </div>
-              <div className="kpi">
+              <div className="kpi k4">
                 <div className="k-label">מכירה בשכונות</div>
                 <div className="k-value">{fmtNum(ordersTotal)}</div>
                 <div className="k-sub">{fmtNum(ordersTaken)} מתוך {fmtNum(ordersTotal)} נאספו</div>

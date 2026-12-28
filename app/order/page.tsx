@@ -42,8 +42,12 @@ export default function OrderPage() {
 
   return (
     <div className="center">
+      <div className="auth-brand">
+        <div className="auth-logo">🌿</div>
+        <h1 className="auth-title">הזמנת הדסים</h1>
+        <p className="auth-sub">מלאו את הפרטים וההזמנה תירשם מיד.</p>
+      </div>
       <form className="card form-narrow" onSubmit={submit}>
-        <h1 style={{ marginTop: 0, fontSize: 22 }}>הזמנת הדסים</h1>
         {status && <div className={"msg " + (status.ok ? "ok" : "err")}>{status.text}</div>}
         <div className="field" style={{ marginBottom: 10 }}>
           <label>שם</label>
