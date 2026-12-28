@@ -60,8 +60,121 @@ function fmtDateTime(iso: string): string {
   return `${fmtDate(d)} ${t ?? ""}`.trim();
 }
 
-type Tab = "summary" | "agents" | "sales";
+type Tab = "summary" | "agents" | "sales" | "manage";
 type Filter = "all" | "ramot_alef" | "ramot_gimel" | "sanhedria";
+type IconName =
+  | "home"
+  | "users"
+  | "cart"
+  | "settings"
+  | "box"
+  | "wallet"
+  | "phone"
+  | "clock"
+  | "shield"
+  | "archive"
+  | "save"
+  | "activity";
+
+function Icon({ name, size = 18 }: { name: IconName; size?: number }) {
+  const p: Record<IconName, React.ReactNode> = {
+    home: (
+      <>
+        <rect x="3" y="3" width="7.5" height="7.5" rx="2" />
+        <rect x="13.5" y="3" width="7.5" height="7.5" rx="2" />
+        <rect x="3" y="13.5" width="7.5" height="7.5" rx="2" />
+        <rect x="13.5" y="13.5" width="7.5" height="7.5" rx="2" />
+      </>
+    ),
+    users: (
+      <>
+        <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+        <circle cx="9" cy="7" r="4" />
+        <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+        <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+      </>
+    ),
+    cart: (
+      <>
+        <circle cx="9" cy="20" r="1.4" />
+        <circle cx="18" cy="20" r="1.4" />
+        <path d="M2.5 3h2.2l2.3 11.2a1.6 1.6 0 0 0 1.6 1.3h8.7a1.6 1.6 0 0 0 1.6-1.3L20.5 7H6" />
+      </>
+    ),
+    settings: (
+      <>
+        <path d="M4 6h8" />
+        <path d="M18 6h2" />
+        <circle cx="15" cy="6" r="2.2" />
+        <path d="M4 12h2" />
+        <path d="M12 12h8" />
+        <circle cx="9" cy="12" r="2.2" />
+        <path d="M4 18h8" />
+        <path d="M18 18h2" />
+        <circle cx="15" cy="18" r="2.2" />
+      </>
+    ),
+    box: (
+      <>
+        <path d="M21 8 12 3 3 8v8l9 5 9-5V8Z" />
+        <path d="m3 8 9 5 9-5" />
+        <path d="M12 13v8" />
+      </>
+    ),
+    wallet: (
+      <>
+        <path d="M20 7V5a2 2 0 0 0-2-2H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v3" />
+        <path d="M3 5v14a2 2 0 0 0 2 2h14a1 1 0 0 0 1-1v-3" />
+        <path d="M21 12h-5a2.5 2.5 0 0 0 0 5h5v-5Z" />
+      </>
+    ),
+    phone: (
+      <path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 2 .7 2.9a2 2 0 0 1-.5 2.1L8.1 9.9a16 16 0 0 0 6 6l1.2-1.2a2 2 0 0 1 2.1-.5c.9.3 1.9.6 2.9.7a2 2 0 0 1 1.7 2Z" />
+    ),
+    clock: (
+      <>
+        <circle cx="12" cy="12" r="9" />
+        <path d="M12 7v5l3 2" />
+      </>
+    ),
+    shield: (
+      <>
+        <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z" />
+        <path d="m9 12 2 2 4-4" />
+      </>
+    ),
+    archive: (
+      <>
+        <rect x="3" y="4" width="18" height="5" rx="2" />
+        <path d="M5 9v9a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9" />
+        <path d="M10 13h4" />
+      </>
+    ),
+    save: (
+      <>
+        <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2Z" />
+        <path d="M7 3v6h8V3" />
+        <path d="M7 21v-7h10v7" />
+      </>
+    ),
+    activity: <path d="M3 12h4l2.5-7 5 14 2.5-7h4" />,
+  };
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.8}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      {p[name]}
+    </svg>
+  );
+}
 
 type ConfirmReq = { title: string; body: string; action: () => Promise<void> };
 type ModalState =
@@ -75,11 +188,19 @@ type ModalState =
   | { kind: "pickup"; agent: Agent }
   | { kind: "payment"; agent: Agent };
 
-const TABS: { key: Tab; label: string; icon: string }[] = [
-  { key: "summary", label: "סיכום", icon: "▦" },
-  { key: "agents", label: "סוכנים ומגדל", icon: "👥" },
-  { key: "sales", label: "מכירה בשכונות", icon: "🛒" },
+const TABS: { key: Tab; label: string; short: string; icon: IconName }[] = [
+  { key: "summary", label: "סקירה", short: "סקירה", icon: "home" },
+  { key: "agents", label: "סוכנים ומגדל", short: "סוכנים", icon: "users" },
+  { key: "sales", label: "הזמנות ושכונות", short: "הזמנות", icon: "cart" },
+  { key: "manage", label: "ניהול מערכת", short: "ניהול", icon: "settings" },
 ];
+
+const PAGE_INFO: Record<Tab, { title: string; desc: string }> = {
+  summary: { title: "סקירה", desc: "מצב המכירה במבט אחד: מלאי, חלוקה לסוכנים, גבייה והזמנות בשכונות." },
+  agents: { title: "סוכנים ומגדל", desc: "מה הגיע מהמגדל, כמה שויך לכל סוכן, מה נאסף ומה שולם." },
+  sales: { title: "הזמנות ושכונות", desc: "כל ההזמנות לפי שכונה. סמן מי כבר לקח, הוסף הזמנה חדשה או הפעל מצב חלוקה." },
+  manage: { title: "ניהול מערכת", desc: "מנהלים והרשאות, גיבויים, ארכיון והיסטוריית פעולות." },
+};
 
 function fmtNum(n: number): string {
   return Math.round(n).toLocaleString("he-IL");
@@ -422,17 +543,8 @@ export default function Dashboard({ adminEmail }: { adminEmail: string }) {
   };
 
   const visibleTabs = data.role === "operator" ? TABS.filter((t) => t.key === "sales") : TABS;
-
-  const quickAction =
-    tab === "agents" ? (
-      <button className="btn small" onClick={() => setModal({ kind: "deliveryAdd" })}>
-        + קליטה מהמגדל
-      </button>
-    ) : (
-      <button className="btn small" onClick={() => setModal({ kind: "orderAdd" })}>
-        + הזמנה חדשה
-      </button>
-    );
+  const activeTab: Tab = data.role === "operator" ? "sales" : tab;
+  const pageInfo = PAGE_INFO[activeTab];
 
   const agentTx = modal?.kind === "agentEdit"
     ? data.transactions.filter((t) => t.agent_id === modal.agent.id)
@@ -450,15 +562,15 @@ export default function Dashboard({ adminEmail }: { adminEmail: string }) {
             {visibleTabs.map((t) => (
               <button
                 key={t.key}
-                className={"tab" + (tab === t.key ? " active" : "")}
+                className={"tab" + (activeTab === t.key ? " active" : "")}
                 onClick={() => setTab(t.key)}
               >
+                <Icon name={t.icon} size={16} />
                 {t.label}
               </button>
             ))}
           </nav>
           <div className="header-actions">
-            {quickAction}
             <span className="hide-mobile">
               <UserButton />
             </span>
@@ -479,51 +591,83 @@ export default function Dashboard({ adminEmail }: { adminEmail: string }) {
         )}
 
         <div className="page-head">
-          <h1>{TABS.find((t) => t.key === tab)?.label}</h1>
-          <p>
-            {tab === "summary"
-              ? "סקירה כללית: מלאי, חלוקה לסוכנים, גבייה ומכירה בשכונות."
-              : tab === "agents"
-                ? "משלוחים מהמגדל, סוכנים, איסופים ותשלומים."
-                : "כל ההזמנות לפי שכונה. אפשר לסמן מי כבר לקח."}
-          </p>
+          <div className="page-head-text">
+            <h1>{pageInfo.title}</h1>
+            <p>{pageInfo.desc}</p>
+          </div>
+          {activeTab === "sales" && (
+            <div className="page-head-actions">
+              <button
+                className="btn"
+                onClick={() => setModal({ kind: "orderAdd", neighborhood: filter !== "all" ? filter : undefined })}
+              >
+                + הזמנה חדשה
+              </button>
+            </div>
+          )}
         </div>
 
-        {tab === "summary" && (
+        {activeTab === "summary" && (
           <>
             <div className="kpis">
               <div className="kpi k1">
-                <div className="k-label">סה״כ מהמגדל</div>
+                <div className="kpi-top">
+                  <div className="k-label">סה״כ מהמגדל</div>
+                  <span className="kpi-icon" aria-hidden="true">
+                    <Icon name="box" />
+                  </span>
+                </div>
                 <div className="k-value">{fmtNum(growerTotal)}</div>
                 <div className="k-sub">נותרו במלאי לחלוקה: {fmtNum(Math.max(0, growerTotal - sumAllocated))}</div>
               </div>
               <div className="kpi k2">
-                <div className="k-label">חלוקה לסוכנים</div>
-                <div className="k-value">
-                  {fmtNum(sumTaken)} <span style={{ fontSize: 14, fontWeight: 500, color: "var(--muted)" }}>/ {fmtNum(sumAllocated)}</span>
+                <div className="kpi-top">
+                  <div className="k-label">חלוקה לסוכנים</div>
+                  <span className="kpi-icon" aria-hidden="true">
+                    <Icon name="users" />
+                  </span>
                 </div>
-                <div className="k-sub">סוכם מול נלקח בפועל</div>
+                <div className="k-value">
+                  {fmtNum(sumTaken)} <small>/ {fmtNum(sumAllocated)}</small>
+                </div>
+                <div className="k-sub">נלקח בפועל מתוך מה שסוכם</div>
                 <div className="bar">
                   <span style={{ width: sumAllocated ? Math.min(100, (sumTaken / sumAllocated) * 100) + "%" : "0%" }} />
                 </div>
               </div>
               <div className="kpi k3">
-                <div className="k-label">מצב גבייה (סוכנים)</div>
+                <div className="kpi-top">
+                  <div className="k-label">נגבה מסוכנים</div>
+                  <span className="kpi-icon" aria-hidden="true">
+                    <Icon name="wallet" />
+                  </span>
+                </div>
                 <div className="k-value">{money(sumPaid)}</div>
                 <div className={"k-sub" + (sumDue - sumPaid > 0 ? " bad" : " ok")}>
                   יתרה לגבייה: {money(sumDue - sumPaid)}
                 </div>
               </div>
               <div className="kpi k4">
-                <div className="k-label">מכירה בשכונות</div>
+                <div className="kpi-top">
+                  <div className="k-label">הזמנות בשכונות</div>
+                  <span className="kpi-icon" aria-hidden="true">
+                    <Icon name="cart" />
+                  </span>
+                </div>
                 <div className="k-value">{fmtNum(ordersTotal)}</div>
-                <div className="k-sub">{fmtNum(ordersTaken)} מתוך {fmtNum(ordersTotal)} נאספו</div>
+                <div className="k-sub">{fmtNum(ordersTaken)} מתוך {fmtNum(ordersTotal)} הדסים נמסרו</div>
                 <div className="bar">
                   <span style={{ width: ordersTotal ? Math.min(100, (ordersTaken / ordersTotal) * 100) + "%" : "0%" }} />
                 </div>
               </div>
             </div>
 
+            <div className="section-head">
+              <h2>מכירה לפי שכונה</h2>
+              <button className="link-btn" onClick={() => setTab("sales")}>
+                לכל ההזמנות ←
+              </button>
+            </div>
             <div className="neigh-cards">
               {NEIGHBORHOODS.map((nb) => {
                 const list = data.orders.filter((o) => o.neighborhood === nb.key);
@@ -531,13 +675,18 @@ export default function Dashboard({ adminEmail }: { adminEmail: string }) {
                 const taken = list.filter((o) => o.taken).reduce((a, x) => a + x.quantity, 0);
                 return (
                   <button className="neigh-card" key={nb.key} onClick={() => openSales(nb.key)}>
-                    <div className="n-name">{nb.label}</div>
+                    <div className="n-head">
+                      <div className="n-name">{nb.label}</div>
+                      <span className="n-go" aria-hidden="true">
+                        ←
+                      </span>
+                    </div>
                     <div className="n-nums">
                       <span>
-                        סה״כ <b>{fmtNum(total)}</b>
+                        סה״כ<b>{fmtNum(total)}</b>
                       </span>
                       <span>
-                        נאסף <b>{fmtNum(taken)}</b>
+                        נמסרו<b>{fmtNum(taken)}</b>
                       </span>
                     </div>
                     <div className="bar">
@@ -549,49 +698,10 @@ export default function Dashboard({ adminEmail }: { adminEmail: string }) {
             </div>
 
             <TodayCard orders={data.orders} transactions={data.transactions} price={price} />
-            <PhoneHelp compact />
-            <div className="card">
-              <div className="card-head">
-                <h2>ארכיון</h2>
-                <button className="btn ghost small" onClick={() => void openArchive()}>
-                  פתיחת ארכיון ושחזור
-                </button>
-              </div>
-              <p className="muted" style={{ margin: 0 }}>
-                פריטים שנמחקו נשמרים כאן וניתן להחזיר אותם בכל עת.
-              </p>
-            </div>
-            <AdminsCard
-              admins={data.admins}
-              me={data.me || adminEmail}
-              onAdd={async (email, role) => {
-                const ok = await api("/api/admin/admins", "POST", { email, role });
-                if (ok) flash(role === "operator" ? "מפעיל הדוכן נוסף" : "המנהל נוסף");
-                return ok;
-              }}
-              onSetRole={async (email, role) => {
-                const ok = await api(`/api/admin/admins/${encodeURIComponent(email)}`, "PATCH", { role });
-                if (ok) flash("התפקיד עודכן");
-                return ok;
-              }}
-              onRemove={deleteAdmin}
-              onSetPassword={async (email, password) => {
-                const ok = await api(`/api/admin/admins/${encodeURIComponent(email)}/password`, "POST", { password });
-                if (ok) flash(`הסיסמה נקבעה עבור ${email}`);
-                return ok;
-              }}
-            />
-            <BackupsCard
-              backups={data.backups}
-              onBackup={async () => {
-                if (await api("/api/admin/backup", "POST")) flash("גיבוי נוצר");
-              }}
-            />
-            <ActivityCard activity={data.activity} />
           </>
         )}
 
-        {tab === "agents" && (
+        {activeTab === "agents" && (
           <AgentsTab
             data={data}
             price={price}
@@ -616,7 +726,7 @@ export default function Dashboard({ adminEmail }: { adminEmail: string }) {
           />
         )}
 
-        {tab === "sales" && (
+        {activeTab === "sales" && (
           <SalesTab
             orders={data.orders}
             filter={filter}
@@ -641,13 +751,65 @@ export default function Dashboard({ adminEmail }: { adminEmail: string }) {
             onAdd={() => setModal({ kind: "orderAdd", neighborhood: filter !== "all" ? filter : undefined })}
           />
         )}
+
+        {activeTab === "manage" && (
+          <div className="manage-grid">
+            <div className="span-2">
+              <AdminsCard
+                admins={data.admins}
+                me={data.me || adminEmail}
+                onAdd={async (email, role) => {
+                  const ok = await api("/api/admin/admins", "POST", { email, role });
+                  if (ok) flash(role === "operator" ? "מפעיל הדוכן נוסף" : "המנהל נוסף");
+                  return ok;
+                }}
+                onSetRole={async (email, role) => {
+                  const ok = await api(`/api/admin/admins/${encodeURIComponent(email)}`, "PATCH", { role });
+                  if (ok) flash("התפקיד עודכן");
+                  return ok;
+                }}
+                onRemove={deleteAdmin}
+                onSetPassword={async (email, password) => {
+                  const ok = await api(`/api/admin/admins/${encodeURIComponent(email)}/password`, "POST", { password });
+                  if (ok) flash(`הסיסמה נקבעה עבור ${email}`);
+                  return ok;
+                }}
+              />
+            </div>
+            <BackupsCard
+              backups={data.backups}
+              onBackup={async () => {
+                if (await api("/api/admin/backup", "POST")) flash("גיבוי נוצר");
+              }}
+            />
+            <div className="card">
+              <div className="card-head">
+                <div className="card-title-block">
+                  <h2>ארכיון</h2>
+                  <p className="card-desc">פריטים שנמחקו נשמרים כאן. אפשר להחזיר אותם בכל עת.</p>
+                </div>
+                <button className="btn ghost small" onClick={() => void openArchive()}>
+                  פתיחת הארכיון
+                </button>
+              </div>
+            </div>
+            <div className="span-2">
+              <ActivityCard activity={data.activity} />
+            </div>
+            <div className="span-2">
+              <PhoneHelp />
+            </div>
+          </div>
+        )}
       </div>
 
       <nav className="bottom-nav">
         {visibleTabs.map((t) => (
-          <button key={t.key} className={tab === t.key ? "active" : ""} onClick={() => setTab(t.key)}>
-            <span className="ico">{t.icon}</span>
-            <span>{t.label}</span>
+          <button key={t.key} className={activeTab === t.key ? "active" : ""} onClick={() => setTab(t.key)}>
+            <span className="ico">
+              <Icon name={t.icon} size={20} />
+            </span>
+            <span>{t.short}</span>
           </button>
         ))}
       </nav>
@@ -967,8 +1129,10 @@ function AdminsCard({
   return (
     <div className="card">
       <div className="card-head">
-        <h2>מנהלים ומפעילים</h2>
-        <span className="muted">רק מי שכאן יכול להיכנס לאתר</span>
+        <div className="card-title-block">
+          <h2>מנהלים ומפעילים</h2>
+          <p className="card-desc">רק מי שמופיע ברשימה יכול להיכנס לאתר. אפשר לקבוע סיסמה אישית לכל משתמש.</p>
+        </div>
       </div>
       <div className="admin-list">
         {admins.map((a) => (
@@ -1067,7 +1231,10 @@ function TodayCard({ orders, transactions, price }: { orders: Order[]; transacti
   return (
     <div className="card today-card">
       <div className="card-head">
-        <h2>סיכום היום · {fmtDate(todayStr)}</h2>
+        <div className="card-title-block">
+          <h2>היום · {fmtDate(todayStr)}</h2>
+          <p className="card-desc">מה קרה היום: הזמנות חדשות, מסירות ותשלומים.</p>
+        </div>
       </div>
       <div className="today-grid">
         <div>
@@ -1096,7 +1263,10 @@ function BackupsCard({ backups, onBackup }: { backups: BackupMeta[]; onBackup: (
   return (
     <div className="card">
       <div className="card-head">
-        <h2>גיבויים</h2>
+        <div className="card-title-block">
+          <h2>גיבויים</h2>
+          <p className="card-desc">גיבוי אוטומטי פעם ביום ואפשר לגבות ידנית. נשמרים 30 הגיבויים האחרונים.</p>
+        </div>
         <button
           className="btn ghost small"
           disabled={busy}
@@ -1109,9 +1279,6 @@ function BackupsCard({ backups, onBackup }: { backups: BackupMeta[]; onBackup: (
           גבה עכשיו
         </button>
       </div>
-      <p className="muted" style={{ marginTop: 0 }}>
-        גיבוי אוטומטי פעם ביום ואפשר לגבות ידנית. נשמרים 30 הגיבויים האחרונים.
-      </p>
       {backups.length === 0 ? (
         <div className="muted">אין גיבויים עדיין</div>
       ) : (
@@ -1149,7 +1316,10 @@ function ActivityCard({ activity }: { activity: Activity[] }) {
   return (
     <div className="card">
       <div className="card-head">
-        <h2>היסטוריית פעולות</h2>
+        <div className="card-title-block">
+          <h2>היסטוריית פעולות</h2>
+          <p className="card-desc">מי שינה מה ומתי. הפעולות האחרונות מופיעות ראשונות.</p>
+        </div>
       </div>
       {activity.length === 0 ? (
         <div className="muted">אין פעולות עדיין</div>
@@ -1237,38 +1407,57 @@ function AgentsTab({
   const sumTaken = rows.reduce((a, x) => a + x.taken, 0);
   const sumDue = rows.reduce((a, x) => a + x.allocated * price, 0);
   const sumPaid = rows.reduce((a, x) => a + x.paid, 0);
+  const allAllocated = data.agents.reduce((a, x) => a + x.allocated, 0);
+  const allDue = data.agents.reduce((a, x) => a + x.allocated * price, 0);
+  const allPaid = data.agents.reduce((a, x) => a + x.paid, 0);
 
   return (
     <>
+      <div className="stat-strip">
+        <div className="stat">
+          <span className="lbl">סה״כ מהמגדל</span>
+          <b>{fmtNum(growerTotal)}</b>
+        </div>
+        <div className="stat">
+          <span className="lbl">שויך לסוכנים</span>
+          <b>{fmtNum(allAllocated)}</b>
+        </div>
+        <div className="stat">
+          <span className="lbl">נותר במלאי</span>
+          <b>{fmtNum(Math.max(0, growerTotal - allAllocated))}</b>
+        </div>
+        <div className={"stat" + (allDue - allPaid > 0 ? " bad" : " ok")}>
+          <span className="lbl">יתרה לגבייה מסוכנים</span>
+          <b>{money(allDue - allPaid)}</b>
+        </div>
+      </div>
+
       <div className="card">
         <div className="card-head">
-          <div>
-            <div className="muted">סך הכל הדסים שהגיעו מהמגדל</div>
-            <div style={{ fontSize: 26, fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>
-              {fmtNum(growerTotal)}
-            </div>
-          </div>
-          <div style={{ textAlign: "left" }}>
-            <div className="muted">משלוח אחרון: {lastDelivery ? fmtDate(lastDelivery) : "—"}</div>
-            <div className="muted" style={{ marginTop: 4 }}>
-              מחיר ליחידה:{" "}
-              <input
-                type="number"
-                className="num-input"
-                min={0}
-                defaultValue={price}
-                key={price}
-                onBlur={(e) => {
-                  const v = Number(e.target.value);
-                  if (Number.isFinite(v) && v >= 0 && v !== price) void onSetPrice(v);
-                }}
-              />{" "}
-              ₪
-            </div>
+          <div className="card-title-block">
+            <h2>משלוחים מהמגדל</h2>
+            <p className="card-desc">
+              כל משלוח מוסיף הדסים למלאי. משלוח אחרון: {lastDelivery ? fmtDate(lastDelivery) : "—"}
+            </p>
           </div>
           <button className="btn ghost small" onClick={onAddDelivery}>
             + הוספת משלוח
           </button>
+        </div>
+        <div className="toolbar-row" style={{ marginBottom: 12 }}>
+          <span className="muted">מחיר ליחידה:</span>
+          <input
+            type="number"
+            className="num-input"
+            min={0}
+            defaultValue={price}
+            key={price}
+            onBlur={(e) => {
+              const v = Number(e.target.value);
+              if (Number.isFinite(v) && v >= 0 && v !== price) void onSetPrice(v);
+            }}
+          />
+          <span className="muted">₪</span>
         </div>
 
         {data.deliveries.length === 0 ? (
@@ -1298,7 +1487,10 @@ function AgentsTab({
 
       <div className="card">
         <div className="card-head">
-          <h2>סוכנים</h2>
+          <div className="card-title-block">
+            <h2>סוכנים</h2>
+            <p className="card-desc">כמה שויך לכל סוכן, מה נאסף ומה שולם. “איסוף” ו“תשלום” מעדכנים את היתרות.</p>
+          </div>
           <button className="btn ghost small" onClick={onAddAgent}>
             + הוספת סוכן
           </button>
@@ -1591,100 +1783,122 @@ function SalesTab({
   return (
     <>
       <div className="card">
-        <div className="controls">
-          <div className="segmented">
-            <button className={filter === "all" ? "active" : ""} onClick={() => setFilter("all")}>
-              הכל
-            </button>
-            {NEIGHBORHOODS.map((nb) => (
-              <button
-                key={nb.key}
-                className={filter === nb.key ? "active" : ""}
-                onClick={() => setFilter(nb.key)}
-              >
-                {nb.label}
+        <div className="toolbar">
+          <div className="toolbar-row">
+            <div className="segmented">
+              <button className={filter === "all" ? "active" : ""} onClick={() => setFilter("all")}>
+                הכל
               </button>
-            ))}
+              {NEIGHBORHOODS.map((nb) => (
+                <button
+                  key={nb.key}
+                  className={filter === nb.key ? "active" : ""}
+                  onClick={() => setFilter(nb.key)}
+                >
+                  {nb.label}
+                </button>
+              ))}
+            </div>
+            <input
+              className="search"
+              type="search"
+              list="order-suggestions"
+              placeholder="חפש לפי שם, טלפון או הערה..."
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+            />
+            <datalist id="order-suggestions">
+              {orders.map((o) => (
+                <option key={o.id} value={o.name} />
+              ))}
+            </datalist>
+            <select
+              className="filter-select"
+              value={orderStatus}
+              onChange={(e) => setOrderStatus(e.target.value as "all" | "pending" | "taken")}
+              aria-label="סטטוס איסוף"
+            >
+              <option value="all">איסוף: הכל</option>
+              <option value="pending">טרם נאסף</option>
+              <option value="taken">נאסף</option>
+            </select>
+            <select
+              className="filter-select"
+              value={orderSource}
+              onChange={(e) => setOrderSource(e.target.value as "all" | "phone" | "manual")}
+              aria-label="מקור"
+            >
+              <option value="all">מקור: הכל</option>
+              <option value="phone">טלפון</option>
+              <option value="manual">ידני</option>
+            </select>
           </div>
-          <input
-            className="search"
-            type="search"
-            list="order-suggestions"
-            placeholder="חפש לפי שם, טלפון או הערה..."
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-          />
-          <datalist id="order-suggestions">
-            {orders.map((o) => (
-              <option key={o.id} value={o.name} />
-            ))}
-          </datalist>
-          <select
-            className="filter-select"
-            value={orderStatus}
-            onChange={(e) => setOrderStatus(e.target.value as "all" | "pending" | "taken")}
-            aria-label="סטטוס איסוף"
-          >
-            <option value="all">איסוף: הכל</option>
-            <option value="pending">טרם נאסף</option>
-            <option value="taken">נאסף</option>
-          </select>
-          <select
-            className="filter-select"
-            value={orderSource}
-            onChange={(e) => setOrderSource(e.target.value as "all" | "phone" | "manual")}
-            aria-label="מקור"
-          >
-            <option value="all">מקור: הכל</option>
-            <option value="phone">טלפון</option>
-            <option value="manual">ידני</option>
-          </select>
-          <button
-            className={"toggle-btn" + (onlyNotes ? " on" : "")}
-            onClick={() => setOnlyNotes(!onlyNotes)}
-          >
-            📝 רק עם הערות
-          </button>
-          <button
-            className={"toggle-btn" + (onlyPending ? " on" : "")}
-            onClick={() => setOnlyPending(!onlyPending)}
-          >
-            {onlyPending ? "מציג רק מי שלא לקח" : "הסתר מי שכבר לקח"}
-          </button>
-          <button className="btn ghost small" onClick={onAdd}>
-            + הזמנה
-          </button>
-          <button
-            className={"toggle-btn" + (dispatchMode ? " on" : "")}
-            onClick={() => setDispatchMode(!dispatchMode)}
-          >
-            {dispatchMode ? "מצב חלוקה פעיל ✓" : "מצב חלוקה"}
-          </button>
-          {canManage && (
-            <>
-              <a className="btn ghost small" href="/api/admin/export?type=orders" download>
-                ייצוא לאקסל
-              </a>
-              <button className="btn ghost small" onClick={() => window.print()}>
-                הדפסה
-              </button>
-            </>
-          )}
-          <a
-            className="phone-status"
-            href="tel:+972772292731"
-            style={{ marginInlineStart: "auto", textDecoration: "none" }}
-            title="הזמנה בטלפון: הקש 1 לרמות א׳, 2 לרמות ג׳, 3 לסנהדריה, ואז כמות ושם"
-          >
-            <span className={"dot" + (ivrActive ? " on" : "")} />
-            קליטה טלפונית: {ivrActive ? "פעיל" : "ממתין"} · {PHONE_NUMBER}
-          </a>
+          <div className="toolbar-row">
+            <button
+              className={"toggle-btn" + (onlyPending ? " on" : "")}
+              onClick={() => setOnlyPending(!onlyPending)}
+            >
+              {onlyPending ? "מציג רק מי שלא לקח" : "הסתר מי שכבר לקח"}
+            </button>
+            <button
+              className={"toggle-btn" + (onlyNotes ? " on" : "")}
+              onClick={() => setOnlyNotes(!onlyNotes)}
+            >
+              📝 רק עם הערות
+            </button>
+            <button
+              className={"toggle-btn" + (dispatchMode ? " on" : "")}
+              onClick={() => setDispatchMode(!dispatchMode)}
+            >
+              {dispatchMode ? "מצב חלוקה פעיל ✓" : "מצב חלוקה"}
+            </button>
+            {canManage && (
+              <>
+                <a className="btn ghost small" href="/api/admin/export?type=orders" download>
+                  ייצוא לאקסל
+                </a>
+                <button className="btn ghost small" onClick={() => window.print()}>
+                  הדפסה
+                </button>
+              </>
+            )}
+            <a
+              className="phone-status"
+              href="tel:+972772292731"
+              style={{ marginInlineStart: "auto", textDecoration: "none" }}
+              title="הזמנה בטלפון: הקש 1 לרמות א׳, 2 לרמות ג׳, 3 לסנהדריה, ואז כמות ושם"
+            >
+              <span className={"dot" + (ivrActive ? " on" : "")} />
+              קליטה טלפונית: {ivrActive ? "פעיל" : "ממתין"} · {PHONE_NUMBER}
+            </a>
+          </div>
+        </div>
+        <div className="list-summary">
+          <span>
+            מציג <b>{fmtNum(list.length)}</b> הזמנות
+          </span>
+          <span>
+            סה״כ <b>{fmtNum(totalQty)}</b> הדסים
+          </span>
+          <span>
+            נותר לחלוקה <b>{fmtNum(pendingQty)}</b>
+          </span>
+          <span>
+            שכונה: <b>{nbName}</b>
+          </span>
         </div>
       </div>
 
       <div className="card">
         {list.length === 0 ? (
-          <div className="empty">{dispatchMode ? "אין מי שנותר לחלק" : "אין הזמנות להצגה"}</div>
+          <div className="empty">
+            <div>{dispatchMode ? "אין מי שנותר לחלק" : "אין הזמנות להצגה"}</div>
+            {!dispatchMode && (
+              <button className="btn small" style={{ marginTop: 12 }} onClick={onAdd}>
+                + הוספת הזמנה
+              </button>
+            )}
+          </div>
         ) : dispatchMode ? (
           <div className="dispatch-list">
             {list.map((o) => (
