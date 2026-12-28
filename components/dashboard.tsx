@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { UserButton } from "@clerk/nextjs";
+import { UserButton, useClerk } from "@clerk/nextjs";
 import { NEIGHBORHOODS } from "@/lib/neighborhoods";
 import PhoneHelp, { PHONE_NUMBER } from "@/components/phone-help";
 
@@ -406,6 +406,21 @@ export default function Dashboard({ adminEmail }: { adminEmail: string }) {
     });
   };
 
+  const { signOut } = useClerk();
+  const logout = async () => {
+    try {
+      await fetch("/api/auth/logout", { method: "POST" });
+    } catch {
+      // ignore
+    }
+    try {
+      await signOut();
+    } catch {
+      // Clerk may not have a session (password login)
+    }
+    window.location.href = "/sign-in";
+  };
+
   const visibleTabs = data.role === "operator" ? TABS.filter((t) => t.key === "sales") : TABS;
 
   const quickAction =
@@ -447,6 +462,9 @@ export default function Dashboard({ adminEmail }: { adminEmail: string }) {
             <span className="hide-mobile">
               <UserButton />
             </span>
+            <button className="btn ghost small" onClick={() => void logout()} title="יציאה">
+              יציאה
+            </button>
           </div>
         </div>
       </header>
@@ -546,6 +564,11 @@ export default function Dashboard({ adminEmail }: { adminEmail: string }) {
                 return ok;
               }}
               onRemove={deleteAdmin}
+              onSetPassword={async (email, password) => {
+                const ok = await api(`/api/admin/admins/${encodeURIComponent(email)}/password`, "POST", { password });
+                if (ok) flash(`הסיסמה נקבעה עבור ${email}`);
+                return ok;
+              }}
             />
             <BackupsCard
               backups={data.backups}
@@ -897,16 +920,31 @@ function AdminsCard({
   onAdd,
   onSetRole,
   onRemove,
+  onSetPassword,
 }: {
   admins: Admin[];
   me: string;
   onAdd: (email: string, role: "admin" | "operator") => Promise<boolean>;
   onSetRole: (email: string, role: "admin" | "operator") => Promise<boolean>;
   onRemove: (email: string) => void;
+  onSetPassword: (email: string, password: string) => Promise<boolean>;
 }) {
   const [email, setEmail] = useState("");
   const [role, setRole] = useState<"admin" | "operator">("admin");
   const [busy, setBusy] = useState(false);
+  const [pwFor, setPwFor] = useState<string | null>(null);
+  const [pwValue, setPwValue] = useState("");
+  const [pwBusy, setPwBusy] = useState(false);
+  const savePassword = async (target: string) => {
+    if (pwValue.length < 6) return;
+    setPwBusy(true);
+    const ok = await onSetPassword(target, pwValue);
+    setPwBusy(false);
+    if (ok) {
+      setPwFor(null);
+      setPwValue("");
+    }
+  };
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!email.trim()) return;
@@ -929,6 +967,15 @@ function AdminsCard({
             <span className={"pill" + (a.role === "operator" ? " warn" : "")}>
               {a.role === "operator" ? "מפעיל דוכן" : "מנהל"}
             </span>
+            <button
+              className="btn ghost small"
+              onClick={() => {
+                setPwFor(pwFor === a.email ? null : a.email);
+                setPwValue("");
+              }}
+            >
+              סיסמה
+            </button>
             {a.fixed ? (
               <span className="muted" style={{ fontSize: 12 }}>מוגדר במערכת</span>
             ) : (
@@ -943,6 +990,27 @@ function AdminsCard({
                   הסר
                 </button>
               </>
+            )}
+            {pwFor === a.email && (
+              <div className="row" style={{ width: "100%", marginTop: 6 }}>
+                <div className="field" style={{ marginBottom: 0, flex: 1, minWidth: 160 }}>
+                  <label>סיסמה חדשה (לפחות 6 תווים)</label>
+                  <input
+                    type="password"
+                    dir="ltr"
+                    autoComplete="new-password"
+                    value={pwValue}
+                    onChange={(e) => setPwValue(e.target.value)}
+                  />
+                </div>
+                <button
+                  className="btn small"
+                  disabled={pwBusy || pwValue.length < 6}
+                  onClick={() => void savePassword(a.email)}
+                >
+                  שמור סיסמה
+                </button>
+              </div>
             )}
           </div>
         ))}
@@ -971,7 +1039,7 @@ function AdminsCard({
         </button>
       </form>
       <p className="muted" style={{ marginBottom: 0, marginTop: 8 }}>
-        “מפעיל דוכן” רואה רק את מסך המכירה בשכונות, מסמן “נמסר” ומוסיף הזמנות, ואינו יכול למחוק או לשנות סוכנים ומגדל. המשתמש צריך להתחבר עם אותו מייל של Google.
+        “מפעיל דוכן” רואה רק את מסך המכירה בשכונות, מסמן “נמסר” ומוסיף הזמנות, ואינו יכול למחוק או לשנות סוכנים ומגדל. כל משתמש יכול להתחבר עם חשבון Google של אותו מייל, או עם סיסמה שתיקבע כאן על ידי לחיצה על “סיסמה”.
       </p>
     </div>
   );

@@ -71,6 +71,11 @@ export function ensureSchema(): Promise<void> {
              email TEXT PRIMARY KEY,
              created_at TEXT NOT NULL DEFAULT (datetime('now'))
            )`,
+          `CREATE TABLE IF NOT EXISTS hadassim_admin_passwords (
+             email TEXT PRIMARY KEY,
+             hash TEXT NOT NULL,
+             updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+           )`,
           `CREATE TABLE IF NOT EXISTS hadassim_activity (
              id INTEGER PRIMARY KEY AUTOINCREMENT,
              at TEXT NOT NULL DEFAULT (datetime('now')),
