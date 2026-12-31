@@ -269,11 +269,27 @@ const TABS: { key: Tab; label: string; short: string; icon: IconName }[] = [
   { key: "manage", label: "ניהול מערכת", short: "ניהול", icon: "settings" },
 ];
 
-const PAGE_INFO: Record<Tab, { title: string; desc: string }> = {
-  summary: { title: "סקירה", desc: "מצב המכירה במבט אחד: מלאי, חלוקה לסוכנים, גבייה והזמנות בשכונות." },
-  agents: { title: "סוכנים ומגדל", desc: "מה הגיע מהמגדל, כמה שויך לכל סוכן, מה נאסף ומה שולם." },
-  sales: { title: "הזמנות ושכונות", desc: "כל ההזמנות לפי שכונה. סמן מי כבר לקח, הוסף הזמנה חדשה או הפעל מצב חלוקה." },
-  manage: { title: "ניהול מערכת", desc: "מנהלים והרשאות, גיבויים, ארכיון והיסטוריית פעולות." },
+const PAGE_INFO: Record<Tab, { eyebrow: string; title: string; desc: string }> = {
+  summary: {
+    eyebrow: "מבט על",
+    title: "סקירה",
+    desc: "מצב המכירה במבט אחד: מלאי, חלוקה לסוכנים, גבייה והזמנות בשכונות.",
+  },
+  agents: {
+    eyebrow: "מהמגדל לסוכנים",
+    title: "סוכנים ומגדל",
+    desc: "מה הגיע מהמגדל, כמה שויך לכל סוכן, מה נאסף ומה שולם.",
+  },
+  sales: {
+    eyebrow: "שטח",
+    title: "הזמנות ושכונות",
+    desc: "כל ההזמנות לפי שכונה. סמן מי כבר לקח, הוסף הזמנה חדשה או הפעל מצב חלוקה.",
+  },
+  manage: {
+    eyebrow: "תפעול",
+    title: "ניהול מערכת",
+    desc: "מנהלים והרשאות, גיבויים, ארכיון והיסטוריית פעולות.",
+  },
 };
 
 function fmtNum(n: number): string {
@@ -625,63 +641,96 @@ export default function Dashboard({ adminEmail }: { adminEmail: string }) {
 
   return (
     <>
-      <header className="header">
-        <div className="header-inner">
+      <div className="app">
+        <aside className="sidebar">
           <div className="brand">
-            מכירת הדסים
+            <span className="brand-text">
+              <b>מכירת הדסים</b>
+              <small>ניהול המכירה</small>
+            </span>
             {refreshing && <span className="spinner tiny" aria-label="מתעדכן" />}
           </div>
-          <nav className="tabs">
+
+          <div className="side-label">תפריט</div>
+          <nav className="side-nav">
             {visibleTabs.map((t) => (
               <button
                 key={t.key}
-                className={"tab" + (activeTab === t.key ? " active" : "")}
+                className={"side-link" + (activeTab === t.key ? " active" : "")}
                 onClick={() => setTab(t.key)}
               >
-                <Icon name={t.icon} size={16} />
-                {t.label}
+                <span className="side-ico">
+                  <Icon name={t.icon} size={18} />
+                </span>
+                <span className="side-text">{t.label}</span>
               </button>
             ))}
           </nav>
-          <div className="header-actions">
-            <span className="hide-mobile">
+
+          <div className="side-foot">
+            <div className="side-user">
+              <span className="side-avatar" aria-hidden="true">
+                {(data.me || adminEmail || "?").slice(0, 1).toUpperCase()}
+              </span>
+              <span className="side-user-text">
+                <small>מחובר כ־</small>
+                <b dir="ltr">{data.me || adminEmail || "מנהל"}</b>
+              </span>
+            </div>
+            <div className="side-foot-actions">
               <UserButton />
-            </span>
-            <button className="btn ghost small" onClick={() => void logout()} title="יציאה">
-              יציאה
-            </button>
-          </div>
-        </div>
-      </header>
-
-      <div className="wrap">
-        {msg && <div className="msg ok">{msg}</div>}
-        {notify && (
-          <div className="msg new-order">
-            <span className="msg-ico">
-              <Icon name="bell" size={17} />
-            </span>
-            <span>{notify}</span>
-            <button className="btn small" onClick={() => { setNotify(""); setTab("sales"); }}>להצגה</button>
-          </div>
-        )}
-
-        <div className="page-head">
-          <div className="page-head-text">
-            <h1>{pageInfo.title}</h1>
-            <p>{pageInfo.desc}</p>
-          </div>
-          {activeTab === "sales" && (
-            <div className="page-head-actions">
-              <button
-                className="btn"
-                onClick={() => setModal({ kind: "orderAdd", neighborhood: filter !== "all" ? filter : undefined })}
-              >
-                + הזמנה חדשה
+              <button className="btn ghost small" onClick={() => void logout()} title="יציאה">
+                יציאה
               </button>
             </div>
-          )}
-        </div>
+          </div>
+        </aside>
+
+        <div className="main-col">
+          <header className="mobile-top">
+            <div className="brand">
+              <span className="brand-text">
+                <b>מכירת הדסים</b>
+                <small>ניהול המכירה</small>
+              </span>
+              {refreshing && <span className="spinner tiny" aria-label="מתעדכן" />}
+            </div>
+            <div className="mobile-actions">
+              <button className="btn ghost small" onClick={() => void logout()} title="יציאה">
+                יציאה
+              </button>
+            </div>
+          </header>
+
+          <main className="wrap">
+            {msg && <div className="msg ok">{msg}</div>}
+            {notify && (
+              <div className="msg new-order">
+                <span className="msg-ico">
+                  <Icon name="bell" size={17} />
+                </span>
+                <span>{notify}</span>
+                <button className="btn small" onClick={() => { setNotify(""); setTab("sales"); }}>להצגה</button>
+              </div>
+            )}
+
+            <div className="page-head">
+              <div className="page-head-text">
+                <span className="eyebrow">{pageInfo.eyebrow}</span>
+                <h1>{pageInfo.title}</h1>
+                <p>{pageInfo.desc}</p>
+              </div>
+              {activeTab === "sales" && (
+                <div className="page-head-actions">
+                  <button
+                    className="btn"
+                    onClick={() => setModal({ kind: "orderAdd", neighborhood: filter !== "all" ? filter : undefined })}
+                  >
+                    + הזמנה חדשה
+                  </button>
+                </div>
+              )}
+            </div>
 
         {activeTab === "summary" && (
           <>
@@ -877,6 +926,8 @@ export default function Dashboard({ adminEmail }: { adminEmail: string }) {
             </div>
           </div>
         )}
+          </main>
+        </div>
       </div>
 
       <nav className="bottom-nav">
