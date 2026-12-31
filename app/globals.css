@@ -4,46 +4,46 @@
 
 :root {
   color-scheme: light;
-  --bg: #f8fafd;
+  --bg: #eef2f8;
   --surface: #ffffff;
-  --surface-2: #f1f5fb;
-  --surface-3: #e8eef8;
+  --surface-2: #e9eef6;
+  --surface-3: #dde5f0;
   --rail: #ffffff;
-  --field: #f1f3f6;
-  --ink: #1f1f1f;
-  --ink-2: #3c4043;
-  --muted: #5f6368;
-  --faint: #80868b;
-  --line: #e3e8ef;
-  --line-2: #d0d7e2;
-  --blue: #1a73e8;
-  --blue-2: #1765cc;
-  --blue-3: #0b57d0;
-  --blue-soft: #e8f0fe;
-  --blue-soft-2: #c2e7ff;
-  --green: #188038;
-  --green-bg: #e6f4ea;
-  --mint: #1a73e8;
-  --mint-2: #1a73e8;
-  --mint-3: #1765cc;
-  --mint-soft: rgba(26, 115, 232, 0.1);
-  --mint-soft-2: rgba(26, 115, 232, 0.05);
-  --gold: #b06000;
-  --warn-bg: #fef7e0;
-  --warn-ink: #b06000;
-  --bad: #d93025;
-  --bad-ink: #d93025;
-  --bad-bg: #fce8e6;
-  --bad-line: #f7c7c2;
-  --teal: #0b8043;
-  --teal-bg: #e6f4ea;
+  --field: #e7ebf1;
+  --ink: #16181c;
+  --ink-2: #2b2f35;
+  --muted: #4b5159;
+  --faint: #6a717b;
+  --line: #d2d9e3;
+  --line-2: #b3becc;
+  --blue: #1667d9;
+  --blue-2: #1157bd;
+  --blue-3: #0b479e;
+  --blue-soft: #dce8fc;
+  --blue-soft-2: #b9d9fc;
+  --green: #137333;
+  --green-bg: #d9efe0;
+  --mint: #1667d9;
+  --mint-2: #1667d9;
+  --mint-3: #1157bd;
+  --mint-soft: rgba(22, 103, 217, 0.12);
+  --mint-soft-2: rgba(22, 103, 217, 0.07);
+  --gold: #9a5600;
+  --warn-bg: #fdeec4;
+  --warn-ink: #9a5600;
+  --bad: #c5221f;
+  --bad-ink: #c5221f;
+  --bad-bg: #fad2cf;
+  --bad-line: #eea9a3;
+  --teal: #0b7a3e;
+  --teal-bg: #d9efe0;
   --radius: 22px;
   --radius-md: 16px;
   --radius-sm: 10px;
-  --shadow: 0 1px 2px rgba(60, 64, 67, 0.08), 0 1px 3px 1px rgba(60, 64, 67, 0.06);
-  --shadow-hover: 0 2px 6px rgba(60, 64, 67, 0.14), 0 6px 20px rgba(60, 64, 67, 0.1);
-  --shadow-pop: 0 12px 36px rgba(32, 33, 36, 0.22), 0 2px 6px rgba(32, 33, 36, 0.12);
-  --ring: 0 0 0 3px rgba(26, 115, 232, 0.22);
+  --shadow: 0 1px 3px rgba(32, 33, 36, 0.14), 0 2px 6px rgba(32, 33, 36, 0.08);
+  --shadow-hover: 0 3px 8px rgba(32, 33, 36, 0.2), 0 8px 24px rgba(32, 33, 36, 0.14);
+  --shadow-pop: 0 14px 40px rgba(24, 26, 30, 0.28), 0 2px 8px rgba(24, 26, 30, 0.16);
+  --ring: 0 0 0 3px rgba(22, 103, 217, 0.28);
   --nav-h: 64px;
   --top-h: 64px;
 }
@@ -66,7 +66,7 @@ body {
 }
 
 ::selection {
-  background: #d2e3fc;
+  background: #bfd6fb;
 }
 
 a {
@@ -139,6 +139,7 @@ textarea:focus-visible {
   padding: 0 20px;
   background: var(--surface);
   border-bottom: 1px solid var(--line);
+  box-shadow: 0 1px 2px rgba(32, 33, 36, 0.07);
 }
 
 .brand {
@@ -168,7 +169,7 @@ textarea:focus-visible {
 
 .brand-text b {
   font-size: 18px;
-  font-weight: 600;
+  font-weight: 700;
   color: var(--ink);
   letter-spacing: -0.2px;
 }
@@ -176,6 +177,7 @@ textarea:focus-visible {
 .brand-text small {
   font-size: 11px;
   color: var(--muted);
+  font-weight: 500;
   font-weight: 400;
 }
 
@@ -270,20 +272,20 @@ textarea:focus-visible {
   height: 48px;
   padding: 0 22px 0 16px;
   margin: 0 4px 14px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--line-2);
   border-radius: 16px;
   background: var(--surface);
-  color: var(--ink-2);
+  color: var(--ink);
   font-size: 14px;
-  font-weight: 600;
-  box-shadow: 0 1px 3px rgba(60, 64, 67, 0.16), 0 2px 8px rgba(60, 64, 67, 0.1);
+  font-weight: 700;
+  box-shadow: 0 2px 4px rgba(32, 33, 36, 0.16), 0 4px 12px rgba(32, 33, 36, 0.12);
   cursor: pointer;
   transition: box-shadow 0.16s ease, background 0.16s ease, transform 0.12s ease;
 }
 
 .new-btn:hover {
-  background: #f6f9fe;
-  box-shadow: 0 2px 6px rgba(60, 64, 67, 0.2), 0 4px 14px rgba(60, 64, 67, 0.14);
+  background: #f3f7fe;
+  box-shadow: 0 3px 8px rgba(32, 33, 36, 0.22), 0 6px 18px rgba(32, 33, 36, 0.16);
 }
 
 .new-btn:active {
@@ -292,10 +294,10 @@ textarea:focus-visible {
 
 .side-label {
   padding: 0 16px 6px;
-  font-size: 11px;
-  font-weight: 600;
+  font-size: 11.5px;
+  font-weight: 700;
   letter-spacing: 0.3px;
-  color: var(--faint);
+  color: var(--muted);
 }
 
 .side-nav {
@@ -316,20 +318,20 @@ textarea:focus-visible {
   background: transparent;
   color: var(--ink-2);
   font-size: 14px;
-  font-weight: 500;
+  font-weight: 600;
   text-align: start;
   cursor: pointer;
   transition: background 0.14s ease, color 0.14s ease;
 }
 
 .side-link:hover {
-  background: #e9eef6;
+  background: #dde5f0;
 }
 
 .side-link.active {
   background: var(--blue-soft-2);
-  color: #001d35;
-  font-weight: 600;
+  color: #0b2b4f;
+  font-weight: 700;
 }
 
 .side-ico {
@@ -370,7 +372,7 @@ textarea:focus-visible {
   height: 34px;
   flex: 0 0 34px;
   border-radius: 50%;
-  background: #e8f0fe;
+  background: var(--blue-soft);
   color: var(--blue-2);
   font-weight: 700;
   font-size: 14px;
@@ -384,14 +386,15 @@ textarea:focus-visible {
 }
 
 .side-user-text small {
-  color: var(--faint);
+  color: var(--muted);
   font-size: 11px;
+  font-weight: 500;
 }
 
 .side-user-text b {
-  color: var(--ink-2);
+  color: var(--ink);
   font-size: 12.5px;
-  font-weight: 500;
+  font-weight: 600;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -436,8 +439,8 @@ textarea:focus-visible {
 
 .page-head-text h1 {
   margin: 0;
-  font-size: 26px;
-  font-weight: 500;
+  font-size: 27px;
+  font-weight: 700;
   letter-spacing: -0.2px;
   color: var(--ink);
 }
@@ -446,13 +449,14 @@ textarea:focus-visible {
   margin: 4px 0 0;
   color: var(--muted);
   font-size: 14px;
+  font-weight: 500;
 }
 
 .eyebrow {
   display: inline-block;
   margin-bottom: 2px;
   font-size: 12px;
-  font-weight: 600;
+  font-weight: 700;
   color: var(--blue);
 }
 
@@ -483,8 +487,8 @@ textarea:focus-visible {
 
 .section-head h2 {
   margin: 0;
-  font-size: 17px;
-  font-weight: 500;
+  font-size: 18px;
+  font-weight: 700;
   color: var(--ink);
 }
 
@@ -527,8 +531,8 @@ textarea:focus-visible {
 
 .card-title-block h2 {
   margin: 0;
-  font-size: 17px;
-  font-weight: 500;
+  font-size: 17.5px;
+  font-weight: 700;
   color: var(--ink);
 }
 
@@ -540,6 +544,7 @@ textarea:focus-visible {
   margin: 0;
   color: var(--muted);
   font-size: 13px;
+  font-weight: 500;
 }
 
 .manage-grid {
@@ -605,27 +610,27 @@ textarea:focus-visible {
 }
 
 .kpi.k1 {
-  --accent: #1a73e8;
-  --kpi-bg: #1a73e8;
-  --kpi-soft: #e8f0fe;
+  --accent: #1667d9;
+  --kpi-bg: #1667d9;
+  --kpi-soft: #dce8fc;
 }
 
 .kpi.k2 {
-  --accent: #0b8043;
-  --kpi-bg: #0b8043;
-  --kpi-soft: #e6f4ea;
+  --accent: #0b7a3e;
+  --kpi-bg: #0b7a3e;
+  --kpi-soft: #d9efe0;
 }
 
 .kpi.k3 {
-  --accent: #e37400;
-  --kpi-bg: #b06000;
-  --kpi-soft: #fef7e0;
+  --accent: #d96a00;
+  --kpi-bg: #9a5600;
+  --kpi-soft: #fdeec4;
 }
 
 .kpi.k4 {
-  --accent: #8e24aa;
-  --kpi-bg: #8430ce;
-  --kpi-soft: #f3e8fd;
+  --accent: #7b1fa2;
+  --kpi-bg: #7326bd;
+  --kpi-soft: #ecd8fb;
 }
 
 .kpi-top {
@@ -637,8 +642,8 @@ textarea:focus-visible {
 
 .k-label {
   font-size: 13px;
-  font-weight: 500;
-  color: var(--muted);
+  font-weight: 600;
+  color: var(--ink-2);
 }
 
 .kpi-icon {
@@ -653,8 +658,8 @@ textarea:focus-visible {
 
 .k-value {
   margin-top: 6px;
-  font-size: 28px;
-  font-weight: 600;
+  font-size: 30px;
+  font-weight: 700;
   letter-spacing: -0.4px;
   color: var(--ink);
   font-variant-numeric: tabular-nums;
@@ -671,6 +676,7 @@ textarea:focus-visible {
   margin-top: 4px;
   font-size: 12.5px;
   color: var(--muted);
+  font-weight: 500;
 }
 
 .k-sub.bad {
@@ -682,10 +688,10 @@ textarea:focus-visible {
 }
 
 .bar {
-  height: 6px;
+  height: 7px;
   margin-top: 12px;
   border-radius: 999px;
-  background: #e8edf4;
+  background: #dde4ee;
   overflow: hidden;
 }
 
@@ -725,7 +731,7 @@ textarea:focus-visible {
 .neigh-card:hover {
   box-shadow: var(--shadow-hover);
   transform: translateY(-1px);
-  border-color: #c9d7ec;
+  border-color: #9dbde8;
 }
 
 .n-head {
@@ -736,8 +742,8 @@ textarea:focus-visible {
 }
 
 .n-name {
-  font-size: 15.5px;
-  font-weight: 600;
+  font-size: 16px;
+  font-weight: 700;
   color: var(--ink);
 }
 
@@ -762,12 +768,13 @@ textarea:focus-visible {
   display: flex;
   flex-direction: column;
   font-size: 12px;
+  font-weight: 500;
   color: var(--muted);
 }
 
 .n-nums b {
-  font-size: 20px;
-  font-weight: 600;
+  font-size: 21px;
+  font-weight: 700;
   color: var(--ink);
   font-variant-numeric: tabular-nums;
   line-height: 1.25;
@@ -802,12 +809,13 @@ textarea:focus-visible {
 
 .stat .lbl {
   font-size: 12px;
-  color: var(--muted);
+  font-weight: 600;
+  color: var(--ink-2);
 }
 
 .stat b {
-  font-size: 21px;
-  font-weight: 600;
+  font-size: 22px;
+  font-weight: 700;
   color: var(--ink);
   font-variant-numeric: tabular-nums;
 }
@@ -836,7 +844,7 @@ textarea:focus-visible {
   background: var(--blue);
   color: #fff;
   font-size: 13.5px;
-  font-weight: 600;
+  font-weight: 700;
   line-height: 1;
   cursor: pointer;
   text-decoration: none;
@@ -846,7 +854,7 @@ textarea:focus-visible {
 
 .btn:hover {
   background: var(--blue-2);
-  box-shadow: 0 1px 4px rgba(26, 115, 232, 0.35);
+  box-shadow: 0 2px 8px rgba(22, 103, 217, 0.45);
   text-decoration: none;
 }
 
@@ -864,7 +872,7 @@ textarea:focus-visible {
   height: 32px;
   padding: 0 13px;
   font-size: 12.5px;
-  font-weight: 500;
+  font-weight: 600;
 }
 
 .btn.ghost {
@@ -916,8 +924,8 @@ textarea:focus-visible {
 
 .field label {
   font-size: 12.5px;
-  font-weight: 500;
-  color: var(--muted);
+  font-weight: 600;
+  color: var(--ink-2);
 }
 
 input[type="text"],
@@ -1002,7 +1010,7 @@ select {
   background: var(--surface);
   color: var(--ink-2);
   font-size: 13px;
-  font-weight: 500;
+  font-weight: 600;
   cursor: pointer;
   font-variant-numeric: tabular-nums;
 }
@@ -1104,8 +1112,8 @@ select {
 .segmented button.active {
   background: var(--surface);
   color: var(--blue-2);
-  font-weight: 600;
-  box-shadow: 0 1px 3px rgba(60, 64, 67, 0.18);
+  font-weight: 700;
+  box-shadow: 0 1px 3px rgba(32, 33, 36, 0.2);
 }
 
 .controls .search,
@@ -1155,9 +1163,9 @@ select {
 
 .toggle-btn.on {
   background: var(--blue-soft);
-  border-color: #a9c7f5;
+  border-color: #8ab2ee;
   color: var(--blue-2);
-  font-weight: 600;
+  font-weight: 700;
 }
 
 .more-filters {
@@ -1283,9 +1291,9 @@ table.data {
 table.data thead th {
   padding: 10px 12px;
   text-align: start;
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--muted);
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--ink-2);
   background: var(--surface-2);
   border-bottom: 1px solid var(--line);
   white-space: nowrap;
@@ -1318,7 +1326,7 @@ table.data tbody tr {
 }
 
 table.data tbody tr:hover {
-  background: #f5f9ff;
+  background: #e9f1fd;
 }
 
 table.data tbody tr:last-child td {
@@ -1328,8 +1336,8 @@ table.data tbody tr:last-child td {
 table.data tfoot th {
   padding: 12px;
   text-align: start;
-  font-size: 13px;
-  font-weight: 600;
+  font-size: 13.5px;
+  font-weight: 700;
   color: var(--ink);
   background: var(--surface-2);
   border-top: 1px solid var(--line);
@@ -1361,9 +1369,9 @@ table.data tfoot th:last-child {
   padding: 0 10px;
   border-radius: 999px;
   background: var(--surface-2);
-  color: var(--muted);
+  color: var(--ink-2);
   font-size: 12px;
-  font-weight: 600;
+  font-weight: 700;
   white-space: nowrap;
   border: 1px solid transparent;
 }
@@ -1780,7 +1788,7 @@ table.data tfoot th:last-child {
 .modal-head h3 {
   margin: 0;
   font-size: 19px;
-  font-weight: 500;
+  font-weight: 700;
   color: var(--ink);
 }
 
@@ -2258,7 +2266,7 @@ table.data tfoot th:last-child {
 .phone-help .card-head h2 {
   margin: 0;
   font-size: 17px;
-  font-weight: 500;
+  font-weight: 700;
 }
 
 .phone-steps {
@@ -2287,7 +2295,7 @@ table.data tfoot th:last-child {
   min-height: 100dvh;
   padding: 40px 18px 56px;
   background:
-    radial-gradient(900px 420px at 50% -120px, #e8f0fe, transparent 70%),
+    radial-gradient(900px 420px at 50% -120px, #dce8fc, transparent 70%),
     var(--bg);
 }
 
@@ -2519,9 +2527,9 @@ table.data tfoot th:last-child {
     padding: 6px;
     gap: 4px;
     border-radius: 999px;
-    background: rgba(255, 255, 255, 0.96);
-    border: 1px solid var(--line);
-    box-shadow: 0 6px 24px rgba(60, 64, 67, 0.22);
+    background: rgba(255, 255, 255, 0.97);
+    border: 1px solid var(--line-2);
+    box-shadow: 0 6px 24px rgba(32, 33, 36, 0.28);
     backdrop-filter: blur(10px);
   }
 
@@ -2535,9 +2543,9 @@ table.data tfoot th:last-child {
     border: 0;
     border-radius: 999px;
     background: transparent;
-    color: var(--muted);
+    color: var(--ink-2);
     font-size: 11px;
-    font-weight: 500;
+    font-weight: 600;
     cursor: pointer;
   }
 
@@ -2552,12 +2560,12 @@ table.data tfoot th:last-child {
 
   .bottom-nav button.active {
     color: var(--blue-2);
-    font-weight: 600;
+    font-weight: 700;
   }
 
   .bottom-nav button.active .ico {
-    background: var(--blue-soft-2);
-    color: #001d35;
+    background: var(--blue-2);
+    color: #ffffff;
   }
 
   .undo-toast {
