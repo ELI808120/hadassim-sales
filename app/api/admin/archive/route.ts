@@ -12,7 +12,7 @@ export async function GET() {
 
   await ensureSchema();
   const orders = await db().execute(
-    "SELECT id, name, phone, neighborhood, quantity, source, taken, notes, deleted_at FROM hadassim_orders WHERE deleted_at IS NOT NULL ORDER BY deleted_at DESC LIMIT 100"
+    "SELECT id, name, phone, neighborhood, quantity, source, name_audio_url, taken, notes, deleted_at FROM direct_orders WHERE deleted_at IS NOT NULL ORDER BY deleted_at DESC LIMIT 100"
   );
   const agents = await db().execute(
     "SELECT id, name, phone, allocated, taken, paid, notes, deleted_at FROM hadassim_agents WHERE deleted_at IS NOT NULL ORDER BY deleted_at DESC LIMIT 100"
@@ -49,7 +49,7 @@ export async function POST(req: NextRequest) {
 
     await ensureSchema();
     if (table === "orders") {
-      await db().execute({ sql: "UPDATE hadassim_orders SET deleted_at = NULL WHERE id = ?", args: [id] });
+      await db().execute({ sql: "UPDATE direct_orders SET deleted_at = NULL WHERE id = ?", args: [id] });
     } else if (table === "deliveries") {
       await db().execute({ sql: "UPDATE hadassim_deliveries SET deleted_at = NULL WHERE id = ?", args: [id] });
     } else if (table === "agents") {

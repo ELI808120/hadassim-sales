@@ -17,8 +17,10 @@ export async function POST(req: NextRequest) {
     const neighborhood = String(body.neighborhood ?? "").trim();
     const quantity = Number(body.quantity);
     const notes = String(body.notes ?? "").trim();
+    const audioRaw = String(body.name_audio_url ?? "").trim();
+    const nameAudioUrl = audioRaw.startsWith("/") || /^https?:\/\//.test(audioRaw) ? audioRaw.slice(0, 500) : "";
 
-    if (!name) return NextResponse.json({ error: "נא להזין שם" }, { status: 400 });
+    if (!name && !nameAudioUrl) return NextResponse.json({ error: "נא להזין שם" }, { status: 400 });
     if (!isNeighborhood(neighborhood)) return NextResponse.json({ error: "שכונה לא תקינה" }, { status: 400 });
     if (!Number.isFinite(quantity) || quantity < 1) return NextResponse.json({ error: "כמות לא תקינה" }, { status: 400 });
 
@@ -27,9 +29,9 @@ export async function POST(req: NextRequest) {
 
     await ensureSchema();
     const res = await db().execute({
-      sql: `INSERT INTO hadassim_orders (name, phone, neighborhood, quantity, source, notes, taken)
-            VALUES (?, ?, ?, ?, ?, ?, ?)`,
-      args: [name, phone, neighborhood, Math.round(quantity), source, notes, body.taken ? 1 : 0],
+      sql: `INSERT INTO direct_orders (name, phone, neighborhood, quantity, source, name_audio_url, notes, taken)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      args: [name, phone, neighborhood, Math.round(quantity), source, nameAudioUrl, notes, body.taken ? 1 : 0],
     });
     await logActivity(access.email, "create", "order", Number(res.lastInsertRowid), `הזמנה חדשה: ${name} (${quantity})`);
     return NextResponse.json({ ok: true, id: Number(res.lastInsertRowid) });

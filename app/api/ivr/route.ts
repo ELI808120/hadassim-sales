@@ -52,6 +52,8 @@ async function handle(req: NextRequest): Promise<Response> {
   const neighborhood = (p.val_1 ?? "").trim();
   const qtyRaw = (p.val_2 ?? "").trim();
   const name = (p.val_3 ?? "").trim();
+  const audioRaw = (p.name_audio_url ?? p.ApiRecordUrl ?? p.recording_url ?? "").trim();
+  const nameAudioUrl = audioRaw.startsWith("/") || /^https?:\/\//.test(audioRaw) ? audioRaw : "";
 
   if (!neighborhood) {
     return new Response(
@@ -90,28 +92,18 @@ async function handle(req: NextRequest): Promise<Response> {
     );
   }
 
-  if (!name) {
-    return new Response(
-      tapRead("הקלד את שמך בעזרת המקשים ולאחר מכן סולמית", {
-        valName: "val_3",
-        minDigits: 2,
-        maxDigits: 20,
-        playback: "HebrewKeyboard",
-      }),
-      { headers: TEXT }
-    );
-  }
-
   const nb = neighborhoods[neighborhood];
   if (!isNeighborhood(nb)) {
     return new Response(sayAndHangup("שגיאה בבחירת השכונה"), { headers: TEXT });
   }
 
+  // The caller name is optional on the phone: keep a typed name if sent,
+  // or a recorded-name URL, and always save the caller phone.
   await ensureSchema();
   await db().execute({
-    sql: `INSERT OR IGNORE INTO hadassim_orders (name, phone, neighborhood, quantity, source, call_id)
-          VALUES (?, ?, ?, ?, 'phone', ?)`,
-    args: [name, p.ApiPhone ?? "", nb, Math.round(qty), p.ApiCallId],
+    sql: `INSERT OR IGNORE INTO direct_orders (name, phone, neighborhood, quantity, source, name_audio_url, call_id)
+          VALUES (?, ?, ?, ?, 'phone', ?, ?)`,
+    args: [name || (nameAudioUrl ? "" : "מזמין טלפוני"), p.ApiPhone ?? "", nb, Math.round(qty), nameAudioUrl, p.ApiCallId],
   });
 
   return new Response(

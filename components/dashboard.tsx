@@ -13,6 +13,7 @@ type Order = {
   neighborhood: string;
   quantity: number;
   source: string;
+  name_audio_url: string;
   taken: number;
   notes: string;
   created_at: string;
@@ -41,6 +42,19 @@ type ArchiveData = {
   deliveries: (Delivery & { deleted_at: string })[];
   transactions: (Tx & { deleted_at: string; agent_name: string | null })[];
 };
+
+/** Display name for an order: typed name, or a fallback for recorded-name/missed-name phone orders. */
+function orderTitle(o: { name?: string; name_audio_url?: string }): string {
+  const n = (o.name ?? "").trim();
+  if (n) return n;
+  return o.name_audio_url ? "הקלטת שם" : "מזמין טלפוני";
+}
+
+/** Inline audio player for a recorded caller name. */
+function NameAudio({ url }: { url?: string }) {
+  if (!url) return null;
+  return <audio className="name-audio" controls preload="none" src={url} aria-label="הקלטת שם המתקשר" />;
+}
 
 /** Smart search: phone digits without punctuation, and every word must match somewhere. */
 function matches(q: string, ...fields: (string | undefined)[]): boolean {
@@ -270,7 +284,7 @@ export default function Dashboard({ adminEmail }: { adminEmail: string }) {
           const o = fresh[0];
           setNotify(
             fresh.length === 1
-              ? `הזמנה חדשה: ${o.name} · ${fmtNum(o.quantity)} הדסים · ${nbLabel(o.neighborhood)}`
+              ? `הזמנה חדשה: ${orderTitle(o)}${o.phone ? ` (${o.phone})` : ""} · ${fmtNum(o.quantity)} הדסים · ${nbLabel(o.neighborhood)}`
               : `${fresh.length} הזמנות חדשות התקבלו`
           );
           setTimeout(() => setNotify(""), 9000);
@@ -502,7 +516,7 @@ export default function Dashboard({ adminEmail }: { adminEmail: string }) {
   const deleteOrder = (o: Order) => {
     askConfirm(
       "מחיקת הזמנה",
-      `למחוק את ההזמנה של "${o.name}" (${fmtNum(o.quantity)} הדסים, ${nbLabel(o.neighborhood)})?`,
+      `למחוק את ההזמנה של "${orderTitle(o)}" (${fmtNum(o.quantity)} הדסים, ${nbLabel(o.neighborhood)})?`,
       async () => {
         if (await api(`/api/admin/orders/${o.id}`, "DELETE")) {
           startUndo("ההזמנה נמחקה", () =>
@@ -513,6 +527,7 @@ export default function Dashboard({ adminEmail }: { adminEmail: string }) {
               quantity: o.quantity,
               notes: o.notes,
               source: o.source,
+              name_audio_url: o.name_audio_url,
               taken: o.taken,
             })
           );
@@ -937,7 +952,7 @@ export default function Dashboard({ adminEmail }: { adminEmail: string }) {
       )}
 
       {modal?.kind === "orderEdit" && (
-        <Modal title={`עריכת הזמנה — ${modal.order.name}`} onClose={() => setModal(null)}>
+        <Modal title={`עריכת הזמנה — ${orderTitle(modal.order)}`} onClose={() => setModal(null)}>
           <OrderForm
             initial={modal.order}
             onSubmit={async (name, phone, neighborhood, quantity, notes) => {
@@ -1013,7 +1028,7 @@ export default function Dashboard({ adminEmail }: { adminEmail: string }) {
                   <div className="arc-row" key={`o${o.id}`}>
                     <span className="pill">הזמנה</span>
                     <span className="arc-main">
-                      {o.name} · {fmtNum(o.quantity)} · {nbLabel(o.neighborhood)}
+                      {orderTitle(o)} · {fmtNum(o.quantity)} · {nbLabel(o.neighborhood)}
                       {o.notes ? ` · 📝 ${o.notes}` : ""}
                     </span>
                     <button className="btn ghost small" onClick={() => void restoreFromArchive("orders", o.id)}>
@@ -1745,7 +1760,7 @@ function SalesTab({
   const [copiedId, setCopiedId] = useState<number | null>(null);
 
   const shareOrder = async (o: Order) => {
-    const text = `שלום ${o.name}, ההזמנה שלך להדסים: ${o.quantity} יחידות, ${nbLabel(o.neighborhood)} 🎉`;
+    const text = `שלום ${orderTitle(o)}, ההזמנה שלך להדסים: ${o.quantity} יחידות, ${nbLabel(o.neighborhood)} 🎉`;
     try {
       if (typeof navigator !== "undefined" && navigator.share) {
         await navigator.share({ title: "מכירת הדסים", text });
@@ -1904,7 +1919,7 @@ function SalesTab({
             {list.map((o) => (
               <div className="dispatch-card" key={o.id}>
                 <div className="dc-info">
-                  <div className="dc-name">{o.name}</div>
+                  <div className="dc-name">{orderTitle(o)}</div>
                   <div className="dc-sub">
                     {nbLabel(o.neighborhood)} · {o.source === "phone" ? "📞" : "✎"}
                   </div>
@@ -1913,6 +1928,7 @@ function SalesTab({
                       📞 {o.phone}
                     </a>
                   )}
+                  <NameAudio url={o.name_audio_url} />
                   {o.notes && <div className="dc-note">📝 {o.notes}</div>}
                 </div>
                 <div className="dc-qty">
@@ -1959,9 +1975,19 @@ function SalesTab({
                         />
                       </td>
                       <td style={{ fontWeight: 600, textDecoration: o.taken ? "line-through" : undefined, color: o.taken ? "var(--muted)" : undefined }}>
-                        {o.name}
+                        <span className="order-name">{orderTitle(o)}</span>
+                        {!o.name && o.name_audio_url && <span className="audio-hint">🎧 הקלטה</span>}
+                        <NameAudio url={o.name_audio_url} />
                       </td>
-                      <td className="num" style={{ direction: "ltr" }}>{o.phone || "—"}</td>
+                      <td className="num">
+                        {o.phone ? (
+                          <a className="order-phone" href={`tel:${o.phone}`} dir="ltr">
+                            📞 {o.phone}
+                          </a>
+                        ) : (
+                          "—"
+                        )}
+                      </td>
                       <td>
                         <span className="badge-n">{nbLabel(o.neighborhood)}</span>
                       </td>
@@ -2009,10 +2035,18 @@ function SalesTab({
                     onChange={() => onToggle(o)}
                   />
                   <div className="who" onClick={() => onEdit(o)}>
-                    <div className="nm">{o.name}</div>
+                    <div className="nm">{orderTitle(o)}</div>
                     <div className="ph">
-                      {o.phone || "—"} · {nbLabel(o.neighborhood)} · {sourceLabel[o.source] ?? o.source}
+                      {o.phone ? (
+                        <a className="order-phone" href={`tel:${o.phone}`} dir="ltr" onClick={(e) => e.stopPropagation()}>
+                          📞 {o.phone}
+                        </a>
+                      ) : (
+                        "—"
+                      )}{" "}
+                      · {nbLabel(o.neighborhood)} · {sourceLabel[o.source] ?? o.source}
                     </div>
+                    <NameAudio url={o.name_audio_url} />
                     {o.notes && <div className="ph">📝 {o.notes}</div>}
                   </div>
                   <span className="qty">{fmtNum(o.quantity)}</span>
@@ -2197,18 +2231,25 @@ function OrderForm({
   const [quantity, setQuantity] = useState(initial ? String(initial.quantity) : "1");
   const [notes, setNotes] = useState(initial?.notes ?? "");
   const [busy, setBusy] = useState(false);
+  const hasAudio = !!initial?.name_audio_url;
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name.trim()) return;
+    if (!name.trim() && !hasAudio) return;
     setBusy(true);
     await onSubmit(name.trim(), phone.trim(), neighborhood, Number(quantity) || 1, notes.trim());
     setBusy(false);
   };
   return (
     <form onSubmit={save}>
+      {hasAudio && (
+        <div className="field">
+          <label>הקלטת שם המתקשר</label>
+          <NameAudio url={initial?.name_audio_url} />
+        </div>
+      )}
       <div className="field">
-        <label>שם המזמין</label>
-        <input type="text" value={name} onChange={(e) => setName(e.target.value)} autoFocus required />
+        <label>{hasAudio ? "שם המזמין (לא חובה)" : "שם המזמין"}</label>
+        <input type="text" value={name} onChange={(e) => setName(e.target.value)} autoFocus required={!hasAudio} />
       </div>
       <div className="field">
         <label>טלפון</label>

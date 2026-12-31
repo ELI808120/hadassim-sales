@@ -1,5 +1,29 @@
 import { createClient, type Client } from "@libsql/client";
+import { NEIGHBORHOODS, isNeighborhood } from "./neighborhoods";
 export { NEIGHBORHOODS, neighborhoodLabel, isNeighborhood } from "./neighborhoods";
+
+export const NEIGHBORHOOD_BY_DIGIT: Record<string, string> = {
+  "1": "ramot_alef",
+  "2": "ramot_gimel",
+  "3": "sanhedria",
+};
+
+/** Accepts a neighborhood key, its Hebrew label, or the phone-menu digit (1/2/3). */
+export function resolveNeighborhood(raw: unknown): string | null {
+  const v = String(raw ?? "").trim();
+  if (!v) return null;
+  if (isNeighborhood(v)) return v;
+  if (NEIGHBORHOOD_BY_DIGIT[v] && isNeighborhood(NEIGHBORHOOD_BY_DIGIT[v])) return NEIGHBORHOOD_BY_DIGIT[v];
+  const norm = v.replace(/[\s'"׳״]/g, "");
+  const byLabel = NEIGHBORHOODS.find(
+    (n) => n.label.replace(/[\s'"׳״]/g, "") === norm || n.label.replace(/[\s'"׳״]/g, "").includes(norm)
+  );
+  if (byLabel) return byLabel.key;
+  if (/^ramot\s*-?\s*a/i.test(v) || /^רמות\s*-?\s*א/.test(v)) return "ramot_alef";
+  if (/^ramot\s*-?\s*g/i.test(v) || /^רמות\s*-?\s*ג/.test(v)) return "ramot_gimel";
+  if (/sanhedr/i.test(v) || /סנהדר/.test(v)) return "sanhedria";
+  return null;
+}
 
 let client: Client | null = null;
 
@@ -38,19 +62,22 @@ export function ensureSchema(): Promise<void> {
              paid REAL NOT NULL DEFAULT 0,
              note TEXT NOT NULL DEFAULT ''
            )`,
-          `CREATE TABLE IF NOT EXISTS hadassim_orders (
+          `CREATE TABLE IF NOT EXISTS direct_orders (
              id INTEGER PRIMARY KEY AUTOINCREMENT,
-             name TEXT NOT NULL,
+             name TEXT NOT NULL DEFAULT '',
              phone TEXT NOT NULL DEFAULT '',
              neighborhood TEXT NOT NULL,
              quantity INTEGER NOT NULL,
-             source TEXT NOT NULL DEFAULT 'web',
+             source TEXT NOT NULL DEFAULT 'phone',
+             name_audio_url TEXT NOT NULL DEFAULT '',
+             notes TEXT NOT NULL DEFAULT '',
              taken INTEGER NOT NULL DEFAULT 0,
              call_id TEXT,
-             created_at TEXT NOT NULL DEFAULT (datetime('now'))
+             created_at TEXT NOT NULL DEFAULT (datetime('now')),
+             deleted_at TEXT
            )`,
-          `CREATE UNIQUE INDEX IF NOT EXISTS hadassim_orders_call_id
-             ON hadassim_orders(call_id) WHERE call_id IS NOT NULL`,
+          `CREATE UNIQUE INDEX IF NOT EXISTS direct_orders_call_id
+             ON direct_orders(call_id) WHERE call_id IS NOT NULL`,
           `CREATE TABLE IF NOT EXISTS hadassim_deliveries (
              id INTEGER PRIMARY KEY AUTOINCREMENT,
              quantity INTEGER NOT NULL,
@@ -102,16 +129,46 @@ export function ensureSchema(): Promise<void> {
       await add("hadassim_agents", "phone", "TEXT NOT NULL DEFAULT ''");
       await add("hadassim_agents", "notes", "TEXT NOT NULL DEFAULT ''");
       await add("hadassim_deliveries", "notes", "TEXT NOT NULL DEFAULT ''");
-      await add("hadassim_orders", "notes", "TEXT NOT NULL DEFAULT ''");
+      await add("direct_orders", "notes", "TEXT NOT NULL DEFAULT ''");
+      await add("direct_orders", "name_audio_url", "TEXT NOT NULL DEFAULT ''");
+      await add("direct_orders", "deleted_at", "TEXT");
       await add("hadassim_agents", "deleted_at", "TEXT");
       await add("hadassim_deliveries", "deleted_at", "TEXT");
-      await add("hadassim_orders", "deleted_at", "TEXT");
       await add("hadassim_agent_transactions", "deleted_at", "TEXT");
       await add("hadassim_admins", "role", "TEXT NOT NULL DEFAULT 'admin'");
       if (alters.length) {
         await c.batch(alters.map((sql) => ({ sql, args: [] })), "write");
       }
       await c.execute("UPDATE hadassim_agents SET notes = note WHERE notes = '' AND note <> ''");
+
+      // One-time copy of legacy phone/web orders into direct_orders.
+      try {
+        const legacy = await c.execute(
+          "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'hadassim_orders'"
+        );
+        if (legacy.rows.length) {
+          const legacyCols = await c.execute("PRAGMA table_info(hadassim_orders)");
+          const has = (col: string) => legacyCols.rows.some((r) => String(r.name) === col);
+          if (has("id") && has("neighborhood") && has("quantity")) {
+            const notesExpr = has("notes") ? "notes" : "''";
+            const deletedExpr = has("deleted_at") ? "deleted_at" : "NULL";
+            const takenExpr = has("taken") ? "taken" : "0";
+            const sourceExpr = has("source") ? "source" : "'phone'";
+            const phoneExpr = has("phone") ? "phone" : "''";
+            const nameExpr = has("name") ? "name" : "''";
+            const createdExpr = has("created_at") ? "created_at" : "datetime('now')";
+            const callExpr = has("call_id") ? "call_id" : "NULL";
+            await c.execute(
+              `INSERT OR IGNORE INTO direct_orders
+                 (id, name, phone, neighborhood, quantity, source, name_audio_url, notes, taken, call_id, created_at, deleted_at)
+               SELECT ${has("id") ? "id" : "NULL"}, ${nameExpr}, ${phoneExpr}, neighborhood, quantity, ${sourceExpr}, '', ${notesExpr}, ${takenExpr}, ${callExpr}, ${createdExpr}, ${deletedExpr}
+               FROM hadassim_orders`
+            );
+          }
+        }
+      } catch {
+        // Legacy table may be missing or shaped differently; ignore.
+      }
     })().catch((e) => {
       schemaReady = null;
       throw e;

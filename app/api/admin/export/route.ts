@@ -29,7 +29,7 @@ export async function GET(req: NextRequest) {
   if (type === "orders") {
     const res = await db().execute(
       `SELECT name, phone, neighborhood, quantity, source, taken, notes, created_at
-       FROM hadassim_orders WHERE deleted_at IS NULL ORDER BY neighborhood, id`
+       FROM direct_orders WHERE deleted_at IS NULL ORDER BY neighborhood, id`
     );
     const rows: (string | number)[][] = [["שם", "טלפון", "שכונה", "כמות", "מקור", "נאסף", "הערות", "תאריך"]];
     for (const r of res.rows) {

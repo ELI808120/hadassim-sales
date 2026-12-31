@@ -6,7 +6,7 @@ export async function snapshot(): Promise<string> {
   const tables = [
     "hadassim_settings",
     "hadassim_agents",
-    "hadassim_orders",
+    "direct_orders",
     "hadassim_deliveries",
     "hadassim_agent_transactions",
     "hadassim_admins",

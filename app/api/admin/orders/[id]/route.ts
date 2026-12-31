@@ -27,10 +27,8 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: strin
       args.push(body.taken ? 1 : 0);
     }
     if (body.name !== undefined) {
-      const name = String(body.name).trim();
-      if (!name) return NextResponse.json({ error: "נא להזין שם" }, { status: 400 });
       fields.push("name = ?");
-      args.push(name);
+      args.push(String(body.name).trim().slice(0, 80));
     }
     if (body.phone !== undefined) {
       fields.push("phone = ?");
@@ -48,6 +46,10 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: strin
       fields.push("quantity = ?");
       args.push(Math.round(q));
     }
+    if (body.name_audio_url !== undefined) {
+      fields.push("name_audio_url = ?");
+      args.push(String(body.name_audio_url).trim().slice(0, 500));
+    }
     if (body.notes !== undefined) {
       fields.push("notes = ?");
       args.push(String(body.notes).trim());
@@ -56,7 +58,7 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: strin
 
     await ensureSchema();
     args.push(id);
-    await db().execute({ sql: `UPDATE hadassim_orders SET ${fields.join(", ")} WHERE id = ?`, args });
+    await db().execute({ sql: `UPDATE direct_orders SET ${fields.join(", ")} WHERE id = ?`, args });
     if (body.taken !== undefined && onlyTaken) await logActivity(access.email, "update", "order", id, body.taken ? "סומן כנאסף" : "בוטל סימון נאסף");
     else await logActivity(access.email, "update", "order", id, "ההזמנה עודכנה");
     return NextResponse.json({ ok: true });
@@ -74,7 +76,7 @@ export async function DELETE(_req: NextRequest, ctx: { params: Promise<{ id: str
     const id = parseId((await ctx.params).id);
     if (!id) return NextResponse.json({ error: "מזהה לא תקין" }, { status: 400 });
     await ensureSchema();
-    await db().execute({ sql: "UPDATE hadassim_orders SET deleted_at = ? WHERE id = ? AND deleted_at IS NULL", args: [new Date().toISOString(), id] });
+    await db().execute({ sql: "UPDATE direct_orders SET deleted_at = ? WHERE id = ? AND deleted_at IS NULL", args: [new Date().toISOString(), id] });
     await logActivity(access.email, "delete", "order", id, "הזמנה הועברה לארכיון");
     return NextResponse.json({ ok: true });
   } catch {

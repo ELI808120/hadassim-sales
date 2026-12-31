@@ -27,7 +27,7 @@ export async function POST(req: NextRequest) {
 
   await ensureSchema();
   await db().execute({
-    sql: `INSERT INTO hadassim_orders (name, phone, neighborhood, quantity, source, notes) VALUES (?, ?, ?, ?, 'web', ?)`,
+    sql: `INSERT INTO direct_orders (name, phone, neighborhood, quantity, source, notes) VALUES (?, ?, ?, ?, 'web', ?)`,
     args: [name, phone, neighborhood, Math.round(quantity), notes],
   });
   return NextResponse.json({ ok: true });

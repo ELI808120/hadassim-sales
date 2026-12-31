@@ -14,7 +14,7 @@ export async function GET() {
     "SELECT id, name, phone, allocated, taken, paid, notes FROM hadassim_agents WHERE deleted_at IS NULL ORDER BY id DESC"
   );
   const ordersRes = await db().execute(
-    "SELECT id, name, phone, neighborhood, quantity, source, taken, notes, created_at FROM hadassim_orders WHERE deleted_at IS NULL ORDER BY id DESC"
+    "SELECT id, name, phone, neighborhood, quantity, source, name_audio_url, taken, notes, created_at FROM direct_orders WHERE deleted_at IS NULL ORDER BY id DESC"
   );
   const deliveriesRes = await db().execute(
     "SELECT id, quantity, delivered_at, notes, created_at FROM hadassim_deliveries WHERE deleted_at IS NULL ORDER BY delivered_at DESC, id DESC"
