@@ -322,7 +322,6 @@ function short(text: string, max = 28): string {
 
 export default function Dashboard({ adminEmail }: { adminEmail: string }) {
   const [data, setData] = useState<Data | null>(null);
-  const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
   const hasData = useRef(false);
   const [msg, setMsg] = useState("");
@@ -345,7 +344,6 @@ export default function Dashboard({ adminEmail }: { adminEmail: string }) {
   const [agentSort, setAgentSort] = useState<"due" | "left" | "name">("due");
 
   const load = useCallback(async () => {
-    if (hasData.current) setRefreshing(true);
     try {
       const res = await fetch("/api/admin/data", { cache: "no-store" });
       if (!res.ok) {
@@ -375,8 +373,6 @@ export default function Dashboard({ adminEmail }: { adminEmail: string }) {
       lastOrderId.current = maxId >= (lastOrderId.current ?? 0) ? maxId : lastOrderId.current;
     } catch {
       if (!hasData.current) setError("שגיאת רשת, נסה לרענן");
-    } finally {
-      setRefreshing(false);
     }
   }, []);
 
@@ -661,7 +657,6 @@ export default function Dashboard({ adminEmail }: { adminEmail: string }) {
               <b>מכירת הדסים</b>
               <small>ניהול המכירה</small>
             </span>
-            {refreshing && <span className="spinner tiny" aria-label="מתעדכן" />}
           </div>
 
           <label className="topsearch">
