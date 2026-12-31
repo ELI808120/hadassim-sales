@@ -115,7 +115,8 @@ type IconName =
   | "share"
   | "play"
   | "pause"
-  | "bell";
+  | "bell"
+  | "search";
 
 function Icon({ name, size = 18 }: { name: IconName; size?: number }) {
   const p: Record<IconName, React.ReactNode> = {
@@ -230,6 +231,12 @@ function Icon({ name, size = 18 }: { name: IconName; size?: number }) {
       <>
         <path d="M18 8a6 6 0 0 0-12 0c0 7-3 8-3 8h18s-3-1-3-8" />
         <path d="M13.7 21a2 2 0 0 1-3.4 0" />
+      </>
+    ),
+    search: (
+      <>
+        <circle cx="11" cy="11" r="7" />
+        <path d="m20 20-3.5-3.5" />
       </>
     ),
   };
@@ -642,8 +649,14 @@ export default function Dashboard({ adminEmail }: { adminEmail: string }) {
   return (
     <>
       <div className="app">
-        <aside className="sidebar">
+        <header className="topbar">
           <div className="brand">
+            <span className="brand-logo" aria-hidden="true">
+              <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z" />
+                <path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12" />
+              </svg>
+            </span>
             <span className="brand-text">
               <b>מכירת הדסים</b>
               <small>ניהול המכירה</small>
@@ -651,58 +664,71 @@ export default function Dashboard({ adminEmail }: { adminEmail: string }) {
             {refreshing && <span className="spinner tiny" aria-label="מתעדכן" />}
           </div>
 
-          <div className="side-label">תפריט</div>
-          <nav className="side-nav">
-            {visibleTabs.map((t) => (
-              <button
-                key={t.key}
-                className={"side-link" + (activeTab === t.key ? " active" : "")}
-                onClick={() => setTab(t.key)}
-              >
-                <span className="side-ico">
-                  <Icon name={t.icon} size={18} />
-                </span>
-                <span className="side-text">{t.label}</span>
-              </button>
-            ))}
-          </nav>
+          <label className="topsearch">
+            <span className="topsearch-ico" aria-hidden="true">
+              <Icon name="search" size={18} />
+            </span>
+            <input
+              type="search"
+              placeholder="חפש הזמנה לפי שם, טלפון או הערה"
+              value={query}
+              onChange={(e) => {
+                setQuery(e.target.value);
+                if (activeTab !== "sales") setTab("sales");
+              }}
+              aria-label="חיפוש בהזמנות"
+            />
+          </label>
 
-          <div className="side-foot">
-            <div className="side-user">
-              <span className="side-avatar" aria-hidden="true">
-                {(data.me || adminEmail || "?").slice(0, 1).toUpperCase()}
-              </span>
-              <span className="side-user-text">
-                <small>מחובר כ־</small>
-                <b dir="ltr">{data.me || adminEmail || "מנהל"}</b>
-              </span>
-            </div>
-            <div className="side-foot-actions">
-              <UserButton />
-              <button className="btn ghost small" onClick={() => void logout()} title="יציאה">
-                יציאה
-              </button>
-            </div>
+          <div className="top-actions">
+            <UserButton />
+            <button className="btn ghost small" onClick={() => void logout()} title="יציאה">
+              יציאה
+            </button>
           </div>
-        </aside>
+        </header>
 
-        <div className="main-col">
-          <header className="mobile-top">
-            <div className="brand">
-              <span className="brand-text">
-                <b>מכירת הדסים</b>
-                <small>ניהול המכירה</small>
-              </span>
-              {refreshing && <span className="spinner tiny" aria-label="מתעדכן" />}
-            </div>
-            <div className="mobile-actions">
-              <button className="btn ghost small" onClick={() => void logout()} title="יציאה">
-                יציאה
-              </button>
-            </div>
-          </header>
+        <div className="shell">
+          <aside className="sidebar">
+            <button
+              className="new-btn"
+              onClick={() => setModal({ kind: "orderAdd", neighborhood: filter !== "all" ? filter : undefined })}
+            >
+              <Icon name="edit" size={16} />
+              הזמנה חדשה
+            </button>
 
-          <main className="wrap">
+            <div className="side-label">תפריט</div>
+            <nav className="side-nav">
+              {visibleTabs.map((t) => (
+                <button
+                  key={t.key}
+                  className={"side-link" + (activeTab === t.key ? " active" : "")}
+                  onClick={() => setTab(t.key)}
+                >
+                  <span className="side-ico">
+                    <Icon name={t.icon} size={18} />
+                  </span>
+                  <span className="side-text">{t.label}</span>
+                </button>
+              ))}
+            </nav>
+
+            <div className="side-foot">
+              <div className="side-user">
+                <span className="side-avatar" aria-hidden="true">
+                  {(data.me || adminEmail || "?").slice(0, 1).toUpperCase()}
+                </span>
+                <span className="side-user-text">
+                  <small>מחובר כ־</small>
+                  <b dir="ltr">{data.me || adminEmail || "מנהל"}</b>
+                </span>
+              </div>
+            </div>
+          </aside>
+
+          <div className="main-col">
+            <main className="wrap">
             {msg && <div className="msg ok">{msg}</div>}
             {notify && (
               <div className="msg new-order">
@@ -926,7 +952,8 @@ export default function Dashboard({ adminEmail }: { adminEmail: string }) {
             </div>
           </div>
         )}
-          </main>
+            </main>
+          </div>
         </div>
       </div>
 
