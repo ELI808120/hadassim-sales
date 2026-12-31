@@ -7,8 +7,8 @@ export default function PhoneHelp({ compact = false }: { compact?: boolean }) {
     <div className="card phone-help">
       <div className="card-head">
         <h2>הזמנה בטלפון</h2>
-        <a className="btn small" href={PHONE_NUMBER_TEL}>
-          📞 {PHONE_NUMBER}
+        <a className="btn small" href={PHONE_NUMBER_TEL} dir="ltr">
+          {PHONE_NUMBER}
         </a>
       </div>
       <ol className="phone-steps">

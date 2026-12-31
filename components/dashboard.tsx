@@ -50,10 +50,31 @@ function orderTitle(o: { name?: string; name_audio_url?: string }): string {
   return o.name_audio_url ? "הקלטת שם" : "מזמין טלפוני";
 }
 
-/** Inline audio player for a recorded caller name. */
+/** Compact play/pause button for a recorded caller name. */
 function NameAudio({ url }: { url?: string }) {
+  const ref = useRef<HTMLAudioElement | null>(null);
+  const [playing, setPlaying] = useState(false);
   if (!url) return null;
-  return <audio className="name-audio" controls preload="none" src={url} aria-label="הקלטת שם המתקשר" />;
+  const toggle = () => {
+    const el = ref.current;
+    if (!el) return;
+    if (el.paused) {
+      void el.play();
+      setPlaying(true);
+    } else {
+      el.pause();
+      setPlaying(false);
+    }
+  };
+  return (
+    <span className="name-audio">
+      <audio ref={ref} src={url} preload="none" onEnded={() => setPlaying(false)} onPause={() => setPlaying(false)} />
+      <button type="button" className="play-btn" onClick={toggle} aria-label={playing ? "עצור השמעת שם" : "השמע הקלטת שם"}>
+        <Icon name={playing ? "pause" : "play"} size={13} />
+        {playing ? "עצור הקלטה" : "השמע שם"}
+      </button>
+    </span>
+  );
 }
 
 /** Smart search: phone digits without punctuation, and every word must match somewhere. */
@@ -88,7 +109,13 @@ type IconName =
   | "shield"
   | "archive"
   | "save"
-  | "activity";
+  | "activity"
+  | "note"
+  | "edit"
+  | "share"
+  | "play"
+  | "pause"
+  | "bell";
 
 function Icon({ name, size = 18 }: { name: IconName; size?: number }) {
   const p: Record<IconName, React.ReactNode> = {
@@ -172,6 +199,39 @@ function Icon({ name, size = 18 }: { name: IconName; size?: number }) {
       </>
     ),
     activity: <path d="M3 12h4l2.5-7 5 14 2.5-7h4" />,
+    note: (
+      <>
+        <path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9Z" />
+        <path d="M14 3v6h6" />
+        <path d="M8 13h8M8 17h5" />
+      </>
+    ),
+    edit: (
+      <>
+        <path d="M12 20h9" />
+        <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z" />
+      </>
+    ),
+    share: (
+      <>
+        <path d="M4 12v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7" />
+        <path d="M16 6l-4-4-4 4" />
+        <path d="M12 2v13" />
+      </>
+    ),
+    play: <path d="M7 4.5v15l12-7.5Z" fill="currentColor" stroke="none" />,
+    pause: (
+      <>
+        <rect x="6" y="4" width="4" height="16" rx="1" fill="currentColor" stroke="none" />
+        <rect x="14" y="4" width="4" height="16" rx="1" fill="currentColor" stroke="none" />
+      </>
+    ),
+    bell: (
+      <>
+        <path d="M18 8a6 6 0 0 0-12 0c0 7-3 8-3 8h18s-3-1-3-8" />
+        <path d="M13.7 21a2 2 0 0 1-3.4 0" />
+      </>
+    ),
   };
   return (
     <svg
@@ -254,7 +314,6 @@ export default function Dashboard({ adminEmail }: { adminEmail: string }) {
 
   const [filter, setFilter] = useState<Filter>("all");
   const [query, setQuery] = useState("");
-  const [onlyPending, setOnlyPending] = useState(false);
   const [orderStatus, setOrderStatus] = useState<"all" | "pending" | "taken">("all");
   const [orderSource, setOrderSource] = useState<"all" | "phone" | "manual">("all");
   const [onlyNotes, setOnlyNotes] = useState(false);
@@ -323,7 +382,6 @@ export default function Dashboard({ adminEmail }: { adminEmail: string }) {
       if (typeof ui.tab === "string") setTab(ui.tab as Tab);
       if (typeof ui.filter === "string") setFilter(ui.filter as Filter);
       if (typeof ui.query === "string") setQuery(ui.query);
-      if (typeof ui.onlyPending === "boolean") setOnlyPending(ui.onlyPending);
       if (typeof ui.orderStatus === "string") setOrderStatus(ui.orderStatus as "all" | "pending" | "taken");
       if (typeof ui.orderSource === "string") setOrderSource(ui.orderSource as "all" | "phone" | "manual");
       if (typeof ui.onlyNotes === "boolean") setOnlyNotes(ui.onlyNotes);
@@ -339,12 +397,12 @@ export default function Dashboard({ adminEmail }: { adminEmail: string }) {
     try {
       localStorage.setItem(
         "hadassim-ui-v1",
-        JSON.stringify({ tab, filter, query, onlyPending, orderStatus, orderSource, onlyNotes, agentQuery, agentStatus, agentSort })
+        JSON.stringify({ tab, filter, query, orderStatus, orderSource, onlyNotes, agentQuery, agentStatus, agentSort })
       );
     } catch {
       // ignore storage errors
     }
-  }, [tab, filter, query, onlyPending, orderStatus, orderSource, onlyNotes, agentQuery, agentStatus, agentSort]);
+  }, [tab, filter, query, orderStatus, orderSource, onlyNotes, agentQuery, agentStatus, agentSort]);
 
   // Booth operators only see the sales screen.
   useEffect(() => {
@@ -600,7 +658,10 @@ export default function Dashboard({ adminEmail }: { adminEmail: string }) {
         {msg && <div className="msg ok">{msg}</div>}
         {notify && (
           <div className="msg new-order">
-            <span>🔔 {notify}</span>
+            <span className="msg-ico">
+              <Icon name="bell" size={17} />
+            </span>
+            <span>{notify}</span>
             <button className="btn small" onClick={() => { setNotify(""); setTab("sales"); }}>להצגה</button>
           </div>
         )}
@@ -643,7 +704,9 @@ export default function Dashboard({ adminEmail }: { adminEmail: string }) {
                   </span>
                 </div>
                 <div className="k-value">
-                  {fmtNum(sumTaken)} <small>/ {fmtNum(sumAllocated)}</small>
+                  <span dir="ltr">
+                    {fmtNum(sumTaken)} <small>/ {fmtNum(sumAllocated)}</small>
+                  </span>
                 </div>
                 <div className="k-sub">נלקח בפועל מתוך מה שסוכם</div>
                 <div className="bar">
@@ -748,8 +811,6 @@ export default function Dashboard({ adminEmail }: { adminEmail: string }) {
             setFilter={setFilter}
             query={query}
             setQuery={setQuery}
-            onlyPending={onlyPending}
-            setOnlyPending={setOnlyPending}
             orderStatus={orderStatus}
             setOrderStatus={setOrderStatus}
             orderSource={orderSource}
@@ -1460,19 +1521,21 @@ function AgentsTab({
           </button>
         </div>
         <div className="toolbar-row" style={{ marginBottom: 12 }}>
-          <span className="muted">מחיר ליחידה:</span>
-          <input
-            type="number"
-            className="num-input"
-            min={0}
-            defaultValue={price}
-            key={price}
-            onBlur={(e) => {
-              const v = Number(e.target.value);
-              if (Number.isFinite(v) && v >= 0 && v !== price) void onSetPrice(v);
-            }}
-          />
-          <span className="muted">₪</span>
+          <label className="price-field">
+            מחיר ליחידה
+            <input
+              type="number"
+              className="num-input"
+              min={0}
+              defaultValue={price}
+              key={price}
+              onBlur={(e) => {
+                const v = Number(e.target.value);
+                if (Number.isFinite(v) && v >= 0 && v !== price) void onSetPrice(v);
+              }}
+            />
+            <b>₪</b>
+          </label>
         </div>
 
         {data.deliveries.length === 0 ? (
@@ -1484,7 +1547,7 @@ function AgentsTab({
                 <span className="num" style={{ fontWeight: 700 }}>{fmtNum(d.quantity)}</span>
                 <span className="muted">{fmtDate(d.delivered_at)}</span>
                 <span className="delivery-note" title={d.notes || ""}>
-                  {d.notes ? "📝 " + short(d.notes, 40) : ""}
+                  {d.notes ? short(d.notes, 40) : ""}
                 </span>
                 <span className="delivery-actions">
                   <button className="btn ghost small" onClick={() => onEditDelivery(d)}>
@@ -1682,7 +1745,7 @@ function AgentsTab({
                       <b>{money(a.paid)}</b>
                     </div>
                   </div>
-                  {a.notes && <div className="ac-notes">📝 {a.notes}</div>}
+                  {a.notes && <div className="ac-notes">{a.notes}</div>}
                   <div className="ac-actions">
                     <button className="btn ghost small" onClick={() => onPickup(a)}>
                       איסוף
@@ -1720,8 +1783,6 @@ function SalesTab({
   setFilter,
   query,
   setQuery,
-  onlyPending,
-  setOnlyPending,
   orderStatus,
   setOrderStatus,
   orderSource,
@@ -1740,8 +1801,6 @@ function SalesTab({
   setFilter: (f: Filter) => void;
   query: string;
   setQuery: (q: string) => void;
-  onlyPending: boolean;
-  setOnlyPending: (v: boolean) => void;
   orderStatus: "all" | "pending" | "taken";
   setOrderStatus: (s: "all" | "pending" | "taken") => void;
   orderSource: "all" | "phone" | "manual";
@@ -1778,7 +1837,6 @@ function SalesTab({
     return orders.filter((o) => {
       if (filter !== "all" && o.neighborhood !== filter) return false;
       if (dispatchMode && o.taken) return false;
-      if (onlyPending && o.taken) return false;
       if (orderStatus === "pending" && o.taken) return false;
       if (orderStatus === "taken" && !o.taken) return false;
       if (orderSource !== "all") {
@@ -1789,7 +1847,7 @@ function SalesTab({
       if (query.trim() && !matches(query, o.name, o.phone, o.notes)) return false;
       return true;
     });
-  }, [orders, filter, query, onlyPending, orderStatus, orderSource, onlyNotes, dispatchMode]);
+  }, [orders, filter, query, orderStatus, orderSource, onlyNotes, dispatchMode]);
 
   const totalQty = list.reduce((a, x) => a + x.quantity, 0);
   const pendingQty = list.filter((o) => !o.taken).reduce((a, x) => a + x.quantity, 0);
@@ -1797,7 +1855,7 @@ function SalesTab({
 
   return (
     <>
-      <div className="card">
+      <div className="card filter-card">
         <div className="toolbar">
           <div className="toolbar-row">
             <div className="segmented">
@@ -1818,7 +1876,7 @@ function SalesTab({
               className="search"
               type="search"
               list="order-suggestions"
-              placeholder="חפש לפי שם, טלפון או הערה..."
+              placeholder="חפש שם, טלפון או הערה"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
             />
@@ -1827,80 +1885,70 @@ function SalesTab({
                 <option key={o.id} value={o.name} />
               ))}
             </datalist>
-            <select
-              className="filter-select"
-              value={orderStatus}
-              onChange={(e) => setOrderStatus(e.target.value as "all" | "pending" | "taken")}
-              aria-label="סטטוס איסוף"
-            >
-              <option value="all">איסוף: הכל</option>
-              <option value="pending">טרם נאסף</option>
-              <option value="taken">נאסף</option>
-            </select>
-            <select
-              className="filter-select"
-              value={orderSource}
-              onChange={(e) => setOrderSource(e.target.value as "all" | "phone" | "manual")}
-              aria-label="מקור"
-            >
-              <option value="all">מקור: הכל</option>
-              <option value="phone">טלפון</option>
-              <option value="manual">ידני</option>
-            </select>
           </div>
           <div className="toolbar-row">
-            <button
-              className={"toggle-btn" + (onlyPending ? " on" : "")}
-              onClick={() => setOnlyPending(!onlyPending)}
-            >
-              {onlyPending ? "מציג רק מי שלא לקח" : "הסתר מי שכבר לקח"}
-            </button>
-            <button
-              className={"toggle-btn" + (onlyNotes ? " on" : "")}
-              onClick={() => setOnlyNotes(!onlyNotes)}
-            >
-              📝 רק עם הערות
-            </button>
+            <div className="segmented status-seg">
+              {(
+                [
+                  ["all", "הכל"],
+                  ["pending", "טרם נאסף"],
+                  ["taken", "נאסף"],
+                ] as const
+              ).map(([k, label]) => (
+                <button key={k} className={orderStatus === k ? "active" : ""} onClick={() => setOrderStatus(k)}>
+                  {label}
+                </button>
+              ))}
+            </div>
             <button
               className={"toggle-btn" + (dispatchMode ? " on" : "")}
               onClick={() => setDispatchMode(!dispatchMode)}
             >
               {dispatchMode ? "מצב חלוקה פעיל ✓" : "מצב חלוקה"}
             </button>
-            {canManage && (
-              <>
-                <a className="btn ghost small" href="/api/admin/export?type=orders" download>
-                  ייצוא לאקסל
-                </a>
-                <button className="btn ghost small" onClick={() => window.print()}>
-                  הדפסה
+            <details className="more-filters">
+              <summary>
+                עוד סינון{(orderSource !== "all" ? 1 : 0) + (onlyNotes ? 1 : 0) > 0 ? ` · ${(orderSource !== "all" ? 1 : 0) + (onlyNotes ? 1 : 0)}` : ""}
+              </summary>
+              <div className="more-filters-body">
+                <select
+                  className="filter-select"
+                  value={orderSource}
+                  onChange={(e) => setOrderSource(e.target.value as "all" | "phone" | "manual")}
+                  aria-label="מקור"
+                >
+                  <option value="all">מקור: הכל</option>
+                  <option value="phone">טלפון</option>
+                  <option value="manual">ידני</option>
+                </select>
+                <button
+                  className={"toggle-btn" + (onlyNotes ? " on" : "")}
+                  onClick={() => setOnlyNotes(!onlyNotes)}
+                >
+                  רק הזמנות עם הערות
                 </button>
-              </>
-            )}
+                {canManage && (
+                  <>
+                    <a className="btn ghost small" href="/api/admin/export?type=orders" download>
+                      ייצוא לאקסל
+                    </a>
+                    <button className="btn ghost small" onClick={() => window.print()}>
+                      הדפסה
+                    </button>
+                  </>
+                )}
+              </div>
+            </details>
             <a
               className="phone-status"
               href="tel:+972772292731"
               style={{ marginInlineStart: "auto", textDecoration: "none" }}
-              title="הזמנה בטלפון: הקש 1 לרמות א׳, 2 לרמות ג׳, 3 לסנהדריה, ואז כמות ושם"
+              title="הזמנה בטלפון: הקש 1 לרמות א׳, 2 לרמות ג׳, 3 לסנהדריה, ואז כמות"
             >
               <span className={"dot" + (ivrActive ? " on" : "")} />
               קליטה טלפונית: {ivrActive ? "פעיל" : "ממתין"} · {PHONE_NUMBER}
             </a>
           </div>
-        </div>
-        <div className="list-summary">
-          <span>
-            מציג <b>{fmtNum(list.length)}</b> הזמנות
-          </span>
-          <span>
-            סה״כ <b>{fmtNum(totalQty)}</b> הדסים
-          </span>
-          <span>
-            נותר לחלוקה <b>{fmtNum(pendingQty)}</b>
-          </span>
-          <span>
-            שכונה: <b>{nbName}</b>
-          </span>
         </div>
       </div>
 
@@ -1921,15 +1969,20 @@ function SalesTab({
                 <div className="dc-info">
                   <div className="dc-name">{orderTitle(o)}</div>
                   <div className="dc-sub">
-                    {nbLabel(o.neighborhood)} · {o.source === "phone" ? "📞" : "✎"}
+                    {nbLabel(o.neighborhood)} · {sourceLabel[o.source] ?? o.source}
                   </div>
                   {o.phone && (
                     <a className="dc-phone" href={`tel:${o.phone}`}>
-                      📞 {o.phone}
+                      <Icon name="phone" size={13} /> {o.phone}
                     </a>
                   )}
+                  <br />
                   <NameAudio url={o.name_audio_url} />
-                  {o.notes && <div className="dc-note">📝 {o.notes}</div>}
+                  {o.notes && (
+                    <div className="dc-note">
+                      <Icon name="note" size={13} /> {o.notes}
+                    </div>
+                  )}
                 </div>
                 <div className="dc-qty">
                   <span>{fmtNum(o.quantity)}</span>
@@ -1972,17 +2025,17 @@ function SalesTab({
                           checked={!!o.taken}
                           onChange={() => onToggle(o)}
                           title="סמן שלקח"
+                          aria-label={`סמן ${orderTitle(o)} כנמסר`}
                         />
                       </td>
                       <td style={{ fontWeight: 600, textDecoration: o.taken ? "line-through" : undefined, color: o.taken ? "var(--muted)" : undefined }}>
                         <span className="order-name">{orderTitle(o)}</span>
-                        {!o.name && o.name_audio_url && <span className="audio-hint">🎧 הקלטה</span>}
                         <NameAudio url={o.name_audio_url} />
                       </td>
                       <td className="num">
                         {o.phone ? (
                           <a className="order-phone" href={`tel:${o.phone}`} dir="ltr">
-                            📞 {o.phone}
+                            <Icon name="phone" size={13} /> {o.phone}
                           </a>
                         ) : (
                           "—"
@@ -1993,12 +2046,14 @@ function SalesTab({
                       </td>
                       <td className="num" style={{ fontWeight: 700 }}>{fmtNum(o.quantity)}</td>
                       <td>
-                        <span title={sourceLabel[o.source] ?? o.source}>{o.source === "phone" ? "📞" : "✎"}</span>
+                        <span className="source-ico" title={sourceLabel[o.source] ?? o.source}>
+                          <Icon name={o.source === "phone" ? "phone" : "edit"} size={14} />
+                        </span>
                       </td>
                       <td className="note-cell">
                         {o.notes ? (
                           <button className="note-tag" title={o.notes} onClick={() => onEdit(o)}>
-                            📝 {short(o.notes, 18)}
+                            <Icon name="note" size={12} /> {short(o.notes, 18)}
                           </button>
                         ) : (
                           <span className="muted">—</span>
@@ -2033,13 +2088,14 @@ function SalesTab({
                     className="chk"
                     checked={!!o.taken}
                     onChange={() => onToggle(o)}
+                    aria-label={`סמן ${orderTitle(o)} כנמסר`}
                   />
                   <div className="who" onClick={() => onEdit(o)}>
                     <div className="nm">{orderTitle(o)}</div>
                     <div className="ph">
                       {o.phone ? (
                         <a className="order-phone" href={`tel:${o.phone}`} dir="ltr" onClick={(e) => e.stopPropagation()}>
-                          📞 {o.phone}
+                          <Icon name="phone" size={13} /> {o.phone}
                         </a>
                       ) : (
                         "—"
@@ -2047,11 +2103,15 @@ function SalesTab({
                       · {nbLabel(o.neighborhood)} · {sourceLabel[o.source] ?? o.source}
                     </div>
                     <NameAudio url={o.name_audio_url} />
-                    {o.notes && <div className="ph">📝 {o.notes}</div>}
+                    {o.notes && (
+                      <div className="ph">
+                        <Icon name="note" size={12} /> {o.notes}
+                      </div>
+                    )}
                   </div>
                   <span className="qty">{fmtNum(o.quantity)}</span>
-                  <button className="btn ghost small" onClick={() => void shareOrder(o)} title="שלח הודעת SMS">
-                    {copiedId === o.id ? "✓" : "✉"}
+                  <button className="btn ghost small" onClick={() => void shareOrder(o)} title="שלח הודעת SMS" aria-label="שלח הודעת SMS">
+                    {copiedId === o.id ? "✓" : <Icon name="share" size={14} />}
                   </button>
                   {canManage && (
                     <details className="row-menu">
@@ -2079,11 +2139,11 @@ function SalesTab({
           <span className="val" style={{ fontSize: 16 }}>{nbName}</span>
         </div>
         <div className="sb-item">
-          <span className="lbl">סה״כ הזמנות</span>
+          <span className="lbl">הזמנות</span>
           <span className="val">{fmtNum(list.length)}</span>
         </div>
         <div className="sb-item">
-          <span className="lbl">סה״כ כמות הדסים</span>
+          <span className="lbl">הדסים</span>
           <span className="val">{fmtNum(totalQty)}</span>
         </div>
         <div className="sb-item">
@@ -2115,13 +2175,23 @@ function Modal({
       if (e.key === "Escape") onClose();
     };
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      document.body.style.overflow = prev;
+    };
   }, [onClose]);
 
   return (
     <div className={"overlay" + (top ? " top" : "")} onClick={onClose}>
-      <div className="modal" onClick={(e) => e.stopPropagation()}>
-        <h3>{title}</h3>
+      <div className="modal" role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()}>
+        <div className="modal-head">
+          <h3>{title}</h3>
+          <button type="button" className="modal-x" onClick={onClose} aria-label="סגור">
+            ×
+          </button>
+        </div>
         {children}
       </div>
     </div>
@@ -2268,6 +2338,18 @@ function OrderForm({
       <div className="field">
         <label>כמות</label>
         <input type="number" min={1} value={quantity} onChange={(e) => setQuantity(e.target.value)} required />
+        <div className="qty-chips">
+          {[1, 2, 3, 5, 10].map((n) => (
+            <button
+              type="button"
+              key={n}
+              className={String(n) === quantity ? "active" : ""}
+              onClick={() => setQuantity(String(n))}
+            >
+              {n}
+            </button>
+          ))}
+        </div>
       </div>
       <div className="field">
         <label>הערות (להשאיר אצל השכן, לבקש ברור…)</label>
@@ -2275,7 +2357,7 @@ function OrderForm({
       </div>
       <div className="modal-actions">
         <button className="btn" type="submit" disabled={busy}>
-          שמור
+          שמור הזמנה
         </button>
       </div>
     </form>
